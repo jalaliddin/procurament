@@ -64,6 +64,7 @@ Route::prefix('v1')->group(function () {
         Route::post('purchase-requests/{purchase_request}/send-to-ssc', [V1\PurchaseRequestController::class, 'sendToSsc']);
         Route::scopeBindings()->group(function () {
             Route::post('purchase-requests/{purchase_request}/items/{item}/stock-check', [V1\PurchaseRequestStockController::class, 'check']);
+            Route::get('purchase-requests/{purchase_request}/items/{item}/similar-stock', [V1\PurchaseRequestStockController::class, 'similar']);
             Route::post('purchase-requests/{purchase_request}/items/{item}/reserve', [V1\PurchaseRequestStockController::class, 'reserve']);
         });
         Route::get('approvals/inbox', [V1\ApprovalController::class, 'inbox']);

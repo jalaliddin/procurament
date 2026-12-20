@@ -9,6 +9,7 @@ use App\Models\PurchaseRequest;
 use App\Models\PurchaseRequestItem;
 use App\Models\Warehouse;
 use App\Services\Purchasing\PurchaseRequestService;
+use App\Services\Stock\SimilarStockFinder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -23,6 +24,21 @@ class PurchaseRequestStockController extends Controller
         $item->setRelation('request', $purchaseRequest);
 
         return response()->json(['data' => $this->requests->stockCheck($item)]);
+    }
+
+    public function similar(Request $request, PurchaseRequest $purchaseRequest, PurchaseRequestItem $item, SimilarStockFinder $finder): JsonResponse
+    {
+        $this->authorize('stockCheck', $purchaseRequest);
+
+        $query = trim((string) $request->query('q', ''));
+        if ($query === '') {
+            $query = $finder->defaultQuery($item);
+        }
+
+        return response()->json(['data' => [
+            'query' => $query,
+            'results' => $finder->find($query, $item->catalog_item_id, $item->unit_id),
+        ]]);
     }
 
     public function reserve(ReserveRequest $request, PurchaseRequest $purchaseRequest, PurchaseRequestItem $item): JsonResponse
