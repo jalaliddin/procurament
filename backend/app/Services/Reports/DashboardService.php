@@ -22,7 +22,6 @@ class DashboardService
     private const IN_APPROVAL = [
         PurchaseRequestStatus::SubmittedToHead->value,
         PurchaseRequestStatus::ProcurementReview->value,
-        PurchaseRequestStatus::ProcurementAgreed->value,
     ];
 
     /** Summalarga kirmaydigan statuslar (status filtri tanlanmagan bo‘lsa). */

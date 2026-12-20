@@ -39,6 +39,7 @@ class DashboardTest extends TestCase
 
         $this->dashboard($this->management)->assertOk()
             ->assertJsonPath('data.kpi.requests_awaiting_edo_letter', 1)
+            ->assertJsonPath('data.kpi.requests_in_approval', 0)
             ->assertJsonMissingPath('data.kpi.requests_awaiting_management');
     }
 
