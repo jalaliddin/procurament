@@ -519,6 +519,24 @@ export interface StockCheckResult {
   checked_at: string | null;
 }
 
+export interface SimilarStockRow {
+  catalog_item_id: number;
+  code: string | null;
+  name: string;
+  unit: string | null;
+  unit_id: number;
+  warehouse_id: number;
+  warehouse: string;
+  available_quantity: string;
+  score: number;
+  same_unit: boolean;
+}
+
+export interface SimilarStockResult {
+  query: string;
+  results: SimilarStockRow[];
+}
+
 export interface InboxRow {
   type: 'purchase_request' | 'annual_plan';
   type_label: string;

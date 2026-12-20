@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { ActionIcon, Alert, Badge, Button, Checkbox, Group, Modal, NumberInput, Paper, Radio, Stack, Table, Text, Textarea, Tooltip } from '@mantine/core';
+import { useDebouncedValue } from '@mantine/hooks';
+import { ActionIcon, Alert, Badge, Button, Checkbox, Group, Modal, NumberInput, Paper, Radio, Stack, Table, Text, Textarea, TextInput, Tooltip } from '@mantine/core';
 import { IconAlertTriangle, IconBuildingWarehouse, IconLockOpen } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, toApiError } from '@/api/client';
 import { notifyError, notifySuccess } from '@/components/notify';
 import { formatDateTime, formatMoney, formatQty } from '@/lib/format';
-import type { PurchaseRequest, PurchaseRequestItem, StockCheckResult, StockReservation } from '@/types/api';
+import type { PurchaseRequest, PurchaseRequestItem, SimilarStockResult, StockCheckResult, StockReservation } from '@/types/api';
 
 export function RequestItemsTab({ request, onChanged }: { request: PurchaseRequest; onChanged: () => void }) {
   const { t } = useTranslation();
@@ -116,11 +117,13 @@ export function RequestItemsTab({ request, onChanged }: { request: PurchaseReque
   );
 }
 
-function StockModal({ request, item, onClose, onChanged }: { request: PurchaseRequest; item: PurchaseRequestItem; onClose: () => void; onChanged: () => void }) {
+export function StockModal({ request, item, onClose, onChanged }: { request: PurchaseRequest; item: PurchaseRequestItem; onClose: () => void; onChanged: () => void }) {
   const { t } = useTranslation();
   const unit = item.unit?.short_name ?? '';
   const free = Math.max(0, Number(item.quantity) - Number(item.reserved_quantity));
-  const [warehouseId, setWarehouseId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{ warehouseId: number; catalogItemId: number | null; available: number } | null>(null);
+  const [search, setSearch] = useState<string | null>(null);
+  const [debouncedSearch] = useDebouncedValue(search, 400);
   const [quantity, setQuantity] = useState<string>('');
   const [confirmed, setConfirmed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
@@ -130,10 +133,36 @@ function StockModal({ request, item, onClose, onChanged }: { request: PurchaseRe
     queryFn: async () => (await api.post<{ data: StockCheckResult }>(`/purchase-requests/${request.id}/items/${item.id}/stock-check`)).data.data,
     gcTime: 0,
   });
-  const selected = check.data?.warehouses.find((w) => String(w.warehouse_id) === warehouseId);
+  const similarQuery = debouncedSearch?.trim() || undefined;
+  const similar = useQuery({
+    queryKey: ['request-similar-stock', request.id, item.id, similarQuery ?? ''],
+    queryFn: async () => (await api.get<{ data: SimilarStockResult }>(`/purchase-requests/${request.id}/items/${item.id}/similar-stock`, { params: similarQuery ? { q: similarQuery } : undefined })).data.data,
+    gcTime: 0,
+    placeholderData: (prev) => prev,
+  });
+  const similarRows = similar.data?.results ?? [];
+  // Qidiruv o‘zgarib tanlangan o‘xshash qator ro‘yxatdan chiqib ketsa, tanlov bekor bo‘ladi.
+  const active = selection && (selection.catalogItemId === null || similarRows.some((r) => r.catalog_item_id === selection.catalogItemId && r.warehouse_id === selection.warehouseId)) ? selection : null;
+  const radioValue = active ? (active.catalogItemId === null ? `e:${active.warehouseId}` : `s:${active.catalogItemId}:${active.warehouseId}`) : null;
+  const select = (value: string) => {
+    const [kind, a, b] = value.split(':');
+    if (kind === 'e') {
+      const w = check.data?.warehouses.find((x) => String(x.warehouse_id) === a);
+      if (!w) return;
+      setSelection({ warehouseId: Number(a), catalogItemId: null, available: Number(w.available_quantity) });
+      setQuantity(String(Math.min(free, Number(w.available_quantity))));
+    } else {
+      const r = similarRows.find((x) => String(x.catalog_item_id) === a && String(x.warehouse_id) === b);
+      if (!r) return;
+      setSelection({ warehouseId: r.warehouse_id, catalogItemId: r.catalog_item_id, available: Number(r.available_quantity) });
+      setQuantity(String(Math.min(free, Number(r.available_quantity))));
+    }
+  };
 
   const reserve = useMutation({
-    mutationFn: () => api.post(`/purchase-requests/${request.id}/items/${item.id}/reserve`, { warehouse_id: Number(warehouseId), quantity, match_confirmed: confirmed }),
+    mutationFn: () => api.post(`/purchase-requests/${request.id}/items/${item.id}/reserve`, {
+      warehouse_id: active!.warehouseId, quantity, match_confirmed: confirmed, ...(active!.catalogItemId !== null ? { catalog_item_id: active!.catalogItemId } : {}),
+    }),
     onSuccess: () => { notifySuccess(t('requests.reserved')); onChanged(); onClose(); },
     onError: (e) => { const err = toApiError(e); setErrors(err.errors); if (!Object.keys(err.errors).length) notifyError(err); },
   });
@@ -149,45 +178,80 @@ function StockModal({ request, item, onClose, onChanged }: { request: PurchaseRe
           <Text size="sm" mt={6}>{t('requests.needLeft', { qty: formatQty(String(free)), unit })}</Text>
         </Paper>
 
-        {check.isLoading ? <Text size="sm" c="dimmed">{t('common.loading')}</Text> : !check.data?.warehouses.length ? (
-          <Alert color="gray">{t('requests.noStock')}</Alert>
-        ) : (
-          <Radio.Group value={warehouseId} onChange={(v) => { setWarehouseId(v); const w = check.data!.warehouses.find((x) => String(x.warehouse_id) === v); if (w) setQuantity(String(Math.min(free, Number(w.available_quantity)))); }}>
-            <Table verticalSpacing={6}>
-              <Table.Thead>
-                <Table.Tr>
-                  {request.can?.reserve && <Table.Th w={30} />}
-                  <Table.Th>{t('stock.warehouse')}</Table.Th>
-                  <Table.Th ta="right">{t('stock.quantity')}</Table.Th>
-                  <Table.Th ta="right">{t('stock.reserved')}</Table.Th>
-                  <Table.Th ta="right">{t('stock.available')}</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {check.data.warehouses.map((w) => (
-                  <Table.Tr key={w.warehouse_id}>
-                    {request.can?.reserve && <Table.Td><Radio value={String(w.warehouse_id)} disabled={Number(w.available_quantity) <= 0} aria-label={w.warehouse} /></Table.Td>}
-                    <Table.Td>{w.warehouse}</Table.Td>
-                    <Table.Td ta="right">{formatQty(w.quantity)}</Table.Td>
-                    <Table.Td ta="right">{formatQty(w.reserved_quantity)}</Table.Td>
-                    <Table.Td ta="right"><Text size="sm" fw={600} c={Number(w.available_quantity) > 0 ? 'teal.8' : 'dimmed'}>{formatQty(w.available_quantity)} {unit}</Text></Table.Td>
+        <Radio.Group value={radioValue} onChange={select}>
+          <Stack>
+            {check.isLoading ? <Text size="sm" c="dimmed">{t('common.loading')}</Text> : !check.data?.warehouses.length ? (
+              <Alert color="gray">{t('requests.noStock')}</Alert>
+            ) : (
+              <Table verticalSpacing={6}>
+                <Table.Thead>
+                  <Table.Tr>
+                    {request.can?.reserve && <Table.Th w={30} />}
+                    <Table.Th>{t('stock.warehouse')}</Table.Th>
+                    <Table.Th ta="right">{t('stock.quantity')}</Table.Th>
+                    <Table.Th ta="right">{t('stock.reserved')}</Table.Th>
+                    <Table.Th ta="right">{t('stock.available')}</Table.Th>
                   </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Radio.Group>
-        )}
+                </Table.Thead>
+                <Table.Tbody>
+                  {check.data.warehouses.map((w) => (
+                    <Table.Tr key={w.warehouse_id}>
+                      {request.can?.reserve && <Table.Td><Radio value={`e:${w.warehouse_id}`} disabled={Number(w.available_quantity) <= 0} aria-label={w.warehouse} /></Table.Td>}
+                      <Table.Td>{w.warehouse}</Table.Td>
+                      <Table.Td ta="right">{formatQty(w.quantity)}</Table.Td>
+                      <Table.Td ta="right">{formatQty(w.reserved_quantity)}</Table.Td>
+                      <Table.Td ta="right"><Text size="sm" fw={600} c={Number(w.available_quantity) > 0 ? 'teal.8' : 'dimmed'}>{formatQty(w.available_quantity)} {unit}</Text></Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            )}
 
-        {request.can?.reserve && !!check.data?.warehouses.length && (
+            <Text fw={600} size="sm">{t('requests.similarTitle')}</Text>
+            <TextInput aria-label={t('requests.similarSearch')} size="xs" value={search ?? similar.data?.query ?? ''} onChange={(e) => setSearch(e.currentTarget.value)} />
+            {similar.isLoading ? <Text size="sm" c="dimmed">{t('common.loading')}</Text> : !similarRows.length ? (
+              <Text size="sm" c="dimmed">{t('requests.similarEmpty')}</Text>
+            ) : (
+              <Table verticalSpacing={6}>
+                <Table.Tbody>
+                  {similarRows.map((r) => {
+                    const blocked = !r.same_unit || Number(r.available_quantity) <= 0;
+                    return (
+                      <Table.Tr key={`${r.catalog_item_id}:${r.warehouse_id}`}>
+                        {request.can?.reserve && (
+                          <Table.Td w={30}>
+                            <Tooltip label={t('requests.similarUnitDiffers')} disabled={r.same_unit}>
+                              <span><Radio value={`s:${r.catalog_item_id}:${r.warehouse_id}`} disabled={blocked} aria-label={`${r.name} — ${r.warehouse}`} /></span>
+                            </Tooltip>
+                          </Table.Td>
+                        )}
+                        <Table.Td>
+                          <Text size="sm">{r.name}</Text>
+                          <Text size="xs" c="dimmed">{r.code}</Text>
+                        </Table.Td>
+                        <Table.Td>{r.warehouse}</Table.Td>
+                        <Table.Td ta="right"><Text size="sm" fw={600} c={Number(r.available_quantity) > 0 ? 'teal.8' : 'dimmed'}>{formatQty(r.available_quantity)} {r.unit ?? ''}</Text></Table.Td>
+                        <Table.Td ta="right"><Badge variant="light" color={r.score >= 80 ? 'teal' : 'gray'}>{`${r.score}%`}</Badge></Table.Td>
+                      </Table.Tr>
+                    );
+                  })}
+                </Table.Tbody>
+              </Table>
+            )}
+            <Text size="xs" c="dimmed">{t('requests.similarNote')}</Text>
+          </Stack>
+        </Radio.Group>
+
+        {request.can?.reserve && !!active && (
           <>
-            <NumberInput label={t('requests.reserveQty')} min={0} max={Math.min(free, Number(selected?.available_quantity ?? 0))} decimalScale={3} decimalSeparator=","
-              disabled={!selected} value={quantity} onChange={(v) => setQuantity(String(v))} error={errors.quantity?.[0]}
+            <NumberInput label={t('requests.reserveQty')} min={0} max={Math.min(free, active.available)} decimalScale={3} decimalSeparator=","
+              disabled={!active} value={quantity} onChange={(v) => setQuantity(String(v))} error={errors.quantity?.[0]}
               rightSection={<Text size="xs" c="dimmed">{unit}</Text>} />
-            <Checkbox checked={confirmed} onChange={(e) => setConfirmed(e.currentTarget.checked)} disabled={!selected}
+            <Checkbox checked={confirmed} onChange={(e) => setConfirmed(e.currentTarget.checked)} disabled={!active}
               label={t('requests.matchConfirm')} description={t('requests.matchConfirmHint')} error={errors.match_confirmed?.[0]} />
             <Group justify="flex-end">
               <Button variant="default" onClick={onClose}>{t('common.close')}</Button>
-              <Button onClick={() => reserve.mutate()} loading={reserve.isPending} disabled={!selected || !confirmed || !(Number(quantity) > 0)}>{t('requests.reserve')}</Button>
+              <Button onClick={() => reserve.mutate()} loading={reserve.isPending} disabled={!active || !confirmed || !(Number(quantity) > 0)}>{t('requests.reserve')}</Button>
             </Group>
           </>
         )}
