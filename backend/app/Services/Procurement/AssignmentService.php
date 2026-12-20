@@ -6,6 +6,7 @@ use App\Enums\AssignmentStatus;
 use App\Enums\StageStatus;
 use App\Exceptions\BusinessRuleException;
 use App\Exceptions\ConflictException;
+use App\Models\Attachment;
 use App\Models\Organization;
 use App\Models\ProcurementAssignment;
 use App\Models\PurchaseRequest;
@@ -13,6 +14,7 @@ use App\Models\User;
 use App\Services\Audit\ActivityLogger;
 use App\Services\DocumentNumberService;
 use App\Services\Notifications\ProcurementNotifications;
+use App\Services\Purchasing\EdoLetterService;
 use App\Services\SettingsService;
 use App\Services\Workflow\WorkflowService;
 use Carbon\CarbonImmutable;
@@ -35,6 +37,7 @@ class AssignmentService
         private readonly SscStaffService $staff,
         private readonly WorkflowService $workflow,
         private readonly ProcurementNotifications $notifications,
+        private readonly EdoLetterService $edoLetters,
     ) {}
 
     /**
@@ -61,6 +64,11 @@ class AssignmentService
 
         if ($existing) {
             $existing->update($attributes);
+            // Eski tizim PDF xati joriy bo‘lib qolmasin: endi asos — yangi EDO xati
+            Attachment::query()
+                ->where('attachable_type', $existing->getMorphClass())->where('attachable_id', $existing->id)
+                ->where('document_type', AssignmentLetterService::DOCUMENT_TYPE)->where('is_current', true)
+                ->update(['is_current' => false]);
             $this->logger->log('procurement_assignment.reopened', $existing, [
                 'context' => $request,
                 'causer' => $user,
@@ -107,6 +115,8 @@ class AssignmentService
                 'accepted_at' => now(),
             ]);
             $count = $this->stages->createFromTemplates($assignment, $responsibleId, $today);
+            // Tasdiq faqat EDO xati ilova qilingan bo‘lsa so‘raladi — jurnalga ham shunda yoziladi
+            $letterVerified = $this->edoLetters->current($request)->isNotEmpty();
 
             $this->logger->log('procurement_assignment.accepted', $assignment, [
                 'context' => $request,
@@ -114,7 +124,7 @@ class AssignmentService
                 'old_status' => AssignmentStatus::New->value,
                 'new_status' => AssignmentStatus::Accepted->value,
                 'comment' => $this->clean($comment),
-                'properties' => ['responsible' => User::query()->whereKey($responsibleId)->value('name'), 'stages' => $count, 'letter_verified' => true],
+                'properties' => ['responsible' => User::query()->whereKey($responsibleId)->value('name'), 'stages' => $count] + ($letterVerified ? ['letter_verified' => true] : []),
             ]);
             $this->workflow->systemTransition($request, 'accept', $user, ['comment' => $this->clean($comment)]);
             $fresh = $assignment->refresh();

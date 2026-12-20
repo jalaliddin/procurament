@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Procurement;
 
+use App\Services\Purchasing\EdoLetterService;
 use Illuminate\Foundation\Http\FormRequest;
 
 /** Qabul qilish va mas’ulni almashtirish uchun umumiy forma. */
@@ -14,11 +15,15 @@ class AcceptAssignmentRequest extends FormRequest
 
     public function rules(): array
     {
+        $assignment = $this->route('procurement_assignment');
+        // EDO xati ilova qilinmagan eski topshiriqlarda (SSCda turgan yoki migratsiya ko‘chirgan) tasdiqlanadigan narsa yo‘q
+        $hasLetter = $assignment !== null && app(EdoLetterService::class)->current($assignment->request)->isNotEmpty();
+
         return [
             'responsible_id' => ['required', 'integer', 'exists:users,id'],
             'comment' => ['nullable', 'string', 'max:2000'],
             // Faqat qabul qilishda: SSC EDO xatini so‘rovga solishtirib chiqqanini tasdiqlaydi
-            'letter_verified' => $this->is('api/v1/procurement-assignments/*/accept') ? ['accepted'] : ['prohibited'],
+            'letter_verified' => $this->is('api/v1/procurement-assignments/*/accept') ? ($hasLetter ? ['required', 'accepted'] : ['nullable', 'boolean']) : ['prohibited'],
         ];
     }
 

@@ -56,6 +56,19 @@ class SscEdoReviewTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('letter_verified');
     }
 
+    public function test_accept_without_edo_files_does_not_require_confirmation(): void
+    {
+        [, $assignment] = $this->sent();
+        // Eski topshiriq: EDO xati ilova qilinmagan (joriy fayl yo‘q)
+        Attachment::query()->where('document_type', 'edo_letter')->update(['is_current' => false]);
+
+        $this->actingAs($this->sscUser)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", ['responsible_id' => $this->sscUser->id])
+            ->assertOk()->assertJsonPath('data.status', 'accepted');
+
+        $log = ActivityLog::query()->where('action', 'procurement_assignment.accepted')->firstOrFail();
+        $this->assertArrayNotHasKey('letter_verified', $log->properties);
+    }
+
     public function test_ssc_returns_request_to_department(): void
     {
         [$request, $assignment] = $this->sent();
@@ -105,6 +118,22 @@ class SscEdoReviewTest extends TestCase
 
         $this->actingAs($this->sscUser)->getJson("/api/v1/procurement-assignments/{$assignment->id}")
             ->assertOk()->assertJsonPath('data.edo_letter.number', '01-12/400')->assertJsonCount(1, 'data.edo_letter.files');
+    }
+
+    public function test_resend_after_return_retires_old_system_letter(): void
+    {
+        [$request, $assignment] = $this->sent();
+        $admin = $this->userWithRole('super_admin', ['organization_id' => $this->org->id]);
+        app(AssignmentLetterService::class)->generate($assignment, $admin);
+        $this->assertTrue(Attachment::query()->where('document_type', 'assignment_letter')->where('is_current', true)->exists());
+
+        $this->actingAs($this->sscUser)->postJson("/api/v1/procurement-assignments/{$assignment->id}/return", ['comment' => 'Xat raqami mos emas'])->assertOk();
+        $this->sendToSsc($request, overrides: ['files' => [UploadedFile::fake()->create('yangi.pdf', 80, 'application/pdf')]])->assertOk();
+
+        $this->assertFalse(Attachment::query()->where('document_type', 'assignment_letter')->where('is_current', true)->exists());
+        $admin = $admin->fresh();
+        $this->actingAs($admin)->getJson("/api/v1/procurement-assignments/{$assignment->id}")
+            ->assertOk()->assertJsonPath('data.can.regenerate_letter', false);
     }
 
     public function test_only_ssc_acceptor_can_return(): void
