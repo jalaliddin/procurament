@@ -114,7 +114,7 @@ export function DashboardPage() {
           <>
             <StatTile label={t('dashboard.kpi.requests')} value={formatInt(kpi.requests_total)} hint={formatMoney(kpi.requests_amount)} icon={<IconShoppingCart size={20} />} to="/purchase-requests" />
             <StatTile label={t('dashboard.kpi.inApproval')} value={formatInt(kpi.requests_in_approval)} hint={t('dashboard.kpi.inApprovalHint')} icon={<IconScale size={20} />} to="/purchase-requests" />
-            <StatTile label={t('dashboard.kpi.awaitingManagement')} value={formatInt(kpi.requests_awaiting_management)} icon={<IconUserCheck size={20} />} to="/purchase-requests" />
+            <StatTile label={t('dashboard.kpi.awaitingEdoLetter')} value={formatInt(kpi.requests_awaiting_edo_letter)} icon={<IconUserCheck size={20} />} to="/purchase-requests?status=procurement_agreed" />
           </>
         )}
         {sections.procurement && (

@@ -11,7 +11,7 @@ export default {
       requests: 'Xarid so‘rovlari',
       inApproval: 'Kelishuvda',
       inApprovalHint: 'Bo‘lim boshlig‘i va xaridlar bo‘limida',
-      awaitingManagement: 'Rahbar tasdig‘ini kutmoqda',
+      awaitingEdoLetter: 'EDO xatini kutmoqda',
       sentToSsc: 'SSCga yuborilgan',
       newHint: 'Qabul qilinmagan: {{count}}',
       inProgress: 'Jarayondagi xaridlar',

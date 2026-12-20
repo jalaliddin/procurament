@@ -467,6 +467,12 @@ export interface AssignmentSummary {
   responsible: UserRef | null;
 }
 
+export interface EdoLetter {
+  number: string | null;
+  date: string | null;
+  files: { id: number; title: string; original_name: string; size: number; download_url: string }[];
+}
+
 export interface PurchaseRequest {
   id: number;
   number: string;
@@ -501,6 +507,7 @@ export interface PurchaseRequest {
   updated_at: string;
   limits?: LimitResult;
   letter?: { id: number; title: string; version: number; created_at: string; download_url: string } | null;
+  edo_letter?: EdoLetter | null;
   available_actions?: WorkflowAction[];
   can?: { update: boolean; delete: boolean; reserve: boolean; stock_check: boolean; attach: boolean; comment: boolean; exceed_limit: boolean };
 }
@@ -665,7 +672,7 @@ export interface DashboardKpi {
   requests_total?: number;
   requests_amount?: string;
   requests_in_approval?: number;
-  requests_awaiting_management?: number;
+  requests_awaiting_edo_letter?: number;
   requests_completed?: number;
   assignments_sent?: number;
   assignments_new?: number;

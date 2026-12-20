@@ -13,7 +13,7 @@ import { DISPLAY_TZ, formatDateTime } from '@/lib/format';
 import type { AppNotification, Paginated } from '@/types/api';
 
 const EVENT_COLORS: Record<string, string> = {
-  'request.returned': 'orange', 'request.rejected': 'red', 'request.cancelled': 'gray', 'request.approved': 'teal',
+  'request.returned': 'orange', 'request.rejected': 'red', 'request.cancelled': 'gray', 'request.awaiting_edo_letter': 'blue', 'request.returned_by_ssc': 'orange', 'request.sent_to_ssc': 'teal',
   'request.completed': 'green', 'deadline.overdue': 'red', 'deadline.approaching': 'yellow', 'assignment.new': 'grape',
   'plan.returned': 'orange', 'plan.approved': 'teal',
 };

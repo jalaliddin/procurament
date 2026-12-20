@@ -19,7 +19,7 @@ export const navigation: NavItem[] = [
   { key: 'nav.dashboard', to: '/', icon: IconHome },
   {
     key: 'nav.approvals', to: '/approvals', icon: IconChecklist, badgeKey: 'inbox',
-    any: ['annual_plans.approve', 'purchase_requests.approve_department', 'purchase_requests.review_procurement', 'purchase_requests.approve_management'],
+    any: ['annual_plans.approve', 'purchase_requests.approve_department', 'purchase_requests.review_procurement', 'purchase_requests.send_to_ssc'],
   },
   { key: 'nav.annualPlans', to: '/annual-plans', icon: IconClipboardList, any: ['annual_plans.view'] },
   { key: 'nav.purchaseRequests', to: '/purchase-requests', icon: IconShoppingCart, any: ['purchase_requests.view', 'procurement.view'] },

@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Alert, Badge, Button, Group, Menu, Paper, SimpleGrid, Stack, Tabs, Text, Timeline } from '@mantine/core';
-import { IconAlertTriangle, IconArrowRight, IconCheck, IconDots, IconEdit, IconFileTypePdf, IconTrash, IconArrowBackUp, IconX } from '@tabler/icons-react';
+import { IconAlertTriangle, IconArrowRight, IconCheck, IconDots, IconEdit, IconFileTypePdf, IconSend, IconTrash, IconArrowBackUp, IconX } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,9 @@ import { confirmAction } from '@/components/confirm';
 import { notifyError, notifySuccess } from '@/components/notify';
 import { formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format';
 import type { LimitRow, PurchaseRequest } from '@/types/api';
+import { EdoLetterCard } from '@/components/documents/EdoLetterCard';
 import { RequestItemsTab } from './RequestItemsTab';
+import { SendToSscModal } from './SendToSscModal';
 
 export function PurchaseRequestDetailPage() {
   const { t } = useTranslation();
@@ -24,6 +27,7 @@ export function PurchaseRequestDetailPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') ?? 'items';
+  const [sendOpen, setSendOpen] = useState(false);
 
   const query = useQuery({
     queryKey: ['purchase-request', id],
@@ -44,6 +48,7 @@ export function PurchaseRequestDetailPage() {
     void qc.invalidateQueries({ queryKey: ['purchase-request', id] });
     void qc.invalidateQueries({ queryKey: ['timeline', 'purchase-requests', pr.id] });
   };
+  const canSendToSsc = !!pr.available_actions?.some((a) => a.action === 'send_to_ssc');
   const exceeded = (pr.limits?.items ?? []).filter((l) => l.exceeds);
 
   return (
@@ -57,7 +62,7 @@ export function PurchaseRequestDetailPage() {
             <WorkflowActions
               baseUrl={`/purchase-requests/${pr.id}`}
               status={pr.status}
-              actions={pr.available_actions ?? []}
+              actions={(pr.available_actions ?? []).filter((a) => a.action !== 'send_to_ssc')}
               onDone={refresh}
               extraField={pr.can?.exceed_limit && pr.limits?.exceeds ? {
                 name: 'limit_override_reason',
@@ -73,6 +78,9 @@ export function PurchaseRequestDetailPage() {
                 return true;
               }}
             />
+            {canSendToSsc && (
+              <Button leftSection={<IconSend size={16} />} onClick={() => setSendOpen(true)}>{t('requests.edo.sendButton')}</Button>
+            )}
             {pr.letter && (
               <Button variant="light" color="grape" leftSection={<IconFileTypePdf size={16} />} onClick={() => void openFile(pr.letter!.download_url).catch(notifyError)}>
                 {t('requests.letter')}
@@ -103,6 +111,8 @@ export function PurchaseRequestDetailPage() {
       {pr.limits?.exceeds && !pr.is_final && <LimitAlert rows={exceeded} currency={pr.currency} canOverride={!!pr.can?.exceed_limit} editable={!!pr.can?.update} />}
       {pr.status === 'returned' && pr.approvals?.length ? <ReturnedAlert pr={pr} /> : null}
 
+      {sendOpen && <SendToSscModal request={pr} onClose={() => setSendOpen(false)} onDone={refresh} />}
+
       <Paper p="md" mb="md">
         <SimpleGrid cols={{ base: 2, sm: 3, lg: 6 }} spacing="md">
           <Info label={t('requests.number')} value={<Text size="sm" ff="monospace" fw={600}>{pr.number}</Text>} />
@@ -117,6 +127,8 @@ export function PurchaseRequestDetailPage() {
           <Text size="sm" mt={4} c="orange.8"><IconAlertTriangle size={14} style={{ verticalAlign: -2 }} /> {t('requests.overrideReason')}: {pr.limit_override_reason}</Text>
         )}
       </Paper>
+
+      {pr.edo_letter && pr.edo_letter.files.length > 0 && <EdoLetterCard letter={pr.edo_letter} />}
 
       {pr.assignment && (
         <Paper p="md" mb="md" withBorder style={{ borderColor: 'var(--mantine-color-grape-3)' }}>
