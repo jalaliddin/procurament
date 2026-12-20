@@ -19,8 +19,7 @@ class ApprovalInboxService
     public const REQUEST_STATUSES = [
         'submitted_to_head' => 'purchase_requests.approve_department',
         'procurement_review' => 'purchase_requests.review_procurement',
-        'procurement_agreed' => 'purchase_requests.review_procurement',
-        'management_review' => 'purchase_requests.approve_management',
+        'procurement_agreed' => 'purchase_requests.send_to_ssc',
     ];
 
     public function __construct(private readonly DataScope $scope) {}
@@ -41,7 +40,7 @@ class ApprovalInboxService
                     if ($orgIds !== null) {
                         $s->whereIn('purchase_requests.organization_id', $orgIds ?: [0]);
                     }
-                    if ($status === 'submitted_to_head' && $dept !== null) {
+                    if (in_array($status, ['submitted_to_head', 'procurement_agreed'], true) && $dept !== null) {
                         $s->where('purchase_requests.department_id', $dept);
                     }
                 });

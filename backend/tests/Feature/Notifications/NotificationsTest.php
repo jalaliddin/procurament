@@ -52,6 +52,7 @@ class NotificationsTest extends TestCase
         $this->act($this->head, $request, 'approve')->assertOk();
         $this->assertEvents($this->procurement, ['request.awaiting_procurement']);
         $this->act($this->procurement, $request, 'approve')->assertOk();
+        $this->assertEvents($this->head, ['request.submitted', 'request.awaiting_edo_letter']);
 
         $this->sendToSsc($request)->assertOk();
         $assignment = ProcurementAssignment::query()->where('purchase_request_id', $request->id)->firstOrFail();
@@ -62,15 +63,49 @@ class NotificationsTest extends TestCase
 
         // API: o‘z bildirishnomalari, o‘qilgan deb belgilash, boshqanikiga kirish yo‘q
         $this->actingAs($this->head)->getJson('/api/v1/notifications?filter[unread]=1')
-            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.event', 'request.submitted');
-        $this->actingAs($this->head)->getJson('/api/v1/nav-counts')->assertJsonPath('data.notifications', 1);
+            ->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonFragment(['event' => 'request.submitted'])->assertJsonFragment(['event' => 'request.awaiting_edo_letter']);
+        $this->actingAs($this->head)->getJson('/api/v1/nav-counts')->assertJsonPath('data.notifications', 2);
         $id = $this->head->fresh()->notifications()->first()->id;
         $sscNotification = $this->sscUser->fresh()->notifications()->first()->id;
         $this->actingAs($this->head)->postJson("/api/v1/notifications/{$sscNotification}/read")->assertNotFound();
         $this->actingAs($this->head)->postJson("/api/v1/notifications/{$id}/read")->assertOk()->assertJsonPath('data.read_at', fn ($v) => $v !== null);
-        $this->actingAs($this->head)->getJson('/api/v1/notifications/unread-count')->assertJsonPath('data.count', 0);
+        $this->actingAs($this->head)->getJson('/api/v1/notifications/unread-count')->assertJsonPath('data.count', 1);
         $this->actingAs($this->sscUser)->postJson('/api/v1/notifications/read-all')->assertOk();
         $this->assertSame(0, $this->sscUser->fresh()->unreadNotifications()->count());
+    }
+
+    public function test_procurement_agreement_asks_department_head_for_edo_letter(): void
+    {
+        $plan = $this->approvedPlan([['10', '1000.00']]);
+        $request = $this->makeRequest($plan, [[$this->planItem($plan), '2']]);
+        $this->act($this->staff, $request, 'submit')->assertOk();
+        $this->act($this->head, $request, 'approve')->assertOk();
+        $this->act($this->procurement, $request, 'approve')->assertOk();
+
+        $this->assertEvents($this->head, ['request.submitted', 'request.awaiting_edo_letter']);
+        $this->assertEvents($this->otherHead, []);
+        $this->assertEvents($this->management, []);
+    }
+
+    public function test_ssc_return_notifies_head_and_requester(): void
+    {
+        [, $assignment] = $this->sentToSsc();
+
+        $this->actingAs($this->sscUser)->postJson("/api/v1/procurement-assignments/{$assignment->id}/return", ['comment' => 'Xat mos emas'])->assertOk();
+
+        $this->assertContains('request.returned_by_ssc', $this->events($this->head));
+        $this->assertContains('request.returned_by_ssc', $this->events($this->staff));
+        $this->assertNotContains('request.returned_by_ssc', $this->events($this->otherHead));
+        $this->assertSame(1, count(array_keys($this->events($this->head), 'request.awaiting_edo_letter')), 'Qaytarishda «xat kutmoqda» takrorlanmaydi');
+    }
+
+    public function test_send_to_ssc_notifies_requester_and_ssc(): void
+    {
+        $this->sentToSsc();
+
+        $this->assertEvents($this->staff, ['request.sent_to_ssc']);
+        $this->assertEvents($this->sscUser, ['assignment.new']);
     }
 
     public function test_return_notifies_requester_with_comment_and_preferences_are_respected(): void

@@ -12,10 +12,11 @@ final class NotificationEvents
     public const EVENTS = [
         'request.submitted' => ['label' => 'Yangi xarid so‘rovi tasdiqlashimni kutmoqda (bo‘lim boshlig‘i)', 'title' => 'Yangi xarid so‘rovi tasdiqlashingizni kutmoqda'],
         'request.awaiting_procurement' => ['label' => 'So‘rov xaridlar bo‘limi ko‘rib chiqishini kutmoqda', 'title' => 'Xarid so‘rovi xaridlar bo‘limi ko‘rib chiqishini kutmoqda'],
-        'request.awaiting_management' => ['label' => 'So‘rov rahbariyat tasdig‘ini kutmoqda', 'title' => 'Xarid so‘rovi rahbariyat tasdig‘ini kutmoqda'],
+        'request.awaiting_edo_letter' => ['label' => 'So‘rov EDO xatini kutmoqda', 'title' => 'Xarid so‘rovi kelishildi — EDO xatini ilova qilib SSCga yuboring'],
         'request.returned' => ['label' => 'So‘rovim qayta ishlashga qaytarildi', 'title' => 'So‘rovingiz qayta ishlashga qaytarildi'],
         'request.rejected' => ['label' => 'So‘rovim rad etildi', 'title' => 'So‘rovingiz rad etildi'],
-        'request.approved' => ['label' => 'So‘rovim rahbariyat tomonidan tasdiqlandi', 'title' => 'So‘rovingiz rahbariyat tomonidan tasdiqlandi va SSCga yuborildi'],
+        'request.returned_by_ssc' => ['label' => 'SSC so‘rovni qaytardi', 'title' => 'SSC so‘rovni qaytardi'],
+        'request.sent_to_ssc' => ['label' => 'So‘rov SSCga yuborildi', 'title' => 'So‘rovingiz SSCga yuborildi'],
         'request.cancelled' => ['label' => 'So‘rov bekor qilindi', 'title' => 'Xarid so‘rovi bekor qilindi'],
         'assignment.new' => ['label' => 'SSCga yangi xarid topshirig‘i keldi', 'title' => 'SSCga yangi xarid topshirig‘i keldi'],
         'assignment.accepted' => ['label' => 'SSC so‘rovim bo‘yicha topshiriqni qabul qildi', 'title' => 'SSC so‘rovingiz bo‘yicha topshiriqni qabul qildi'],

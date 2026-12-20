@@ -95,7 +95,7 @@ class DashboardService
         $counts = $this->queries->requests($user, $f)
             ->selectRaw('COUNT(*) as total')
             ->selectRaw('SUM(CASE WHEN purchase_requests.status IN ('.$this->placeholders(self::IN_APPROVAL).') THEN 1 ELSE 0 END) as in_approval', self::IN_APPROVAL)
-            ->selectRaw('SUM(CASE WHEN purchase_requests.status = ? THEN 1 ELSE 0 END) as awaiting_management', [PurchaseRequestStatus::ManagementReview->value])
+            ->selectRaw('SUM(CASE WHEN purchase_requests.status = ? THEN 1 ELSE 0 END) as awaiting_edo_letter', [PurchaseRequestStatus::ProcurementAgreed->value])
             ->selectRaw('SUM(CASE WHEN purchase_requests.status = ? THEN 1 ELSE 0 END) as completed', [PurchaseRequestStatus::Completed->value])
             ->toBase()->first();
 
@@ -106,7 +106,7 @@ class DashboardService
             'requests_total' => (int) $counts->total,
             'requests_amount' => Money::normalize((string) $amount),
             'requests_in_approval' => (int) $counts->in_approval,
-            'requests_awaiting_management' => (int) $counts->awaiting_management,
+            'requests_awaiting_edo_letter' => (int) $counts->awaiting_edo_letter,
             'requests_completed' => (int) $counts->completed,
         ];
     }

@@ -38,10 +38,11 @@ class ProcurementNotifications
         [$event, $users, $subject] = match ($to) {
             'submitted_to_head' => ['request.submitted', $this->recipients->withPermission('purchase_requests.approve_department', $pr->organization_id, $pr->department_id), $pr],
             'procurement_review' => ['request.awaiting_procurement', $this->recipients->withPermission('purchase_requests.review_procurement', $pr->organization_id), $pr],
-            'management_review' => ['request.awaiting_management', $this->recipients->withPermission('purchase_requests.approve_management', $pr->organization_id), $pr],
+            'procurement_agreed' => $e->transition->action === 'return_from_ssc'
+                ? ['request.returned_by_ssc', $requester->merge($this->recipients->withPermission('purchase_requests.send_to_ssc', $pr->organization_id, $pr->department_id)), $pr]
+                : ['request.awaiting_edo_letter', $this->recipients->withPermission('purchase_requests.send_to_ssc', $pr->organization_id, $pr->department_id), $pr],
             'returned' => ['request.returned', $requester, $pr],
             'rejected' => ['request.rejected', $requester, $pr],
-            'management_approved' => ['request.approved', $requester, $pr],
             'accepted_by_ssc' => ['assignment.accepted', $requester, $pr],
             'completed' => ['request.completed', $requester
                 ->merge($this->recipients->withPermission('purchase_requests.approve_department', $pr->organization_id, $pr->department_id))
@@ -52,6 +53,7 @@ class ProcurementNotifications
         };
 
         if ($event === 'assignment.new') {
+            $this->notifier->send('request.sent_to_ssc', $requester, $this->requestPayload($pr, $e->comment), $e->actor, $pr);
             $assignment = ProcurementAssignment::query()->where('purchase_request_id', $pr->id)->first();
             if ($assignment) {
                 $this->notifier->send('assignment.new', $this->recipients->withPermission('procurement.accept', $assignment->ssc_organization_id),

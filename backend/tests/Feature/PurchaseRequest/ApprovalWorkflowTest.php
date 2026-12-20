@@ -122,6 +122,20 @@ class ApprovalWorkflowTest extends TestCase
         $this->actingAs($this->procurement)->getJson('/api/v1/purchase-requests?filter[inbox]=1')->assertOk()->assertJsonCount(1, 'data');
     }
 
+    public function test_inbox_shows_agreed_requests_to_department_head_only(): void
+    {
+        $plan = $this->approvedPlan();
+        $request = $this->makeRequest($plan, [[$this->planItem($plan), '1']]);
+        $this->act($this->staff, $request, 'submit')->assertOk();
+        $this->act($this->head, $request, 'approve')->assertOk();
+        $this->act($this->procurement, $request, 'approve')->assertOk();
+
+        $this->actingAs($this->head)->getJson('/api/v1/approvals/inbox')->assertOk()
+            ->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.url', "/purchase-requests/{$request->id}");
+        $this->actingAs($this->procurement)->getJson('/api/v1/approvals/inbox')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->actingAs($this->otherHead)->getJson('/api/v1/approvals/inbox')->assertOk()->assertJsonPath('meta.total', 0);
+    }
+
     public function test_send_to_ssc_rolls_back_when_ssc_missing(): void
     {
         $plan = $this->approvedPlan();

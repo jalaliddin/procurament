@@ -29,6 +29,19 @@ class DashboardTest extends TestCase
         $this->year = (int) CarbonImmutable::now(config('app.display_timezone'))->year;
     }
 
+    public function test_dashboard_counts_requests_awaiting_edo_letter(): void
+    {
+        $plan = $this->approvedPlan([['10', '1000.00']]);
+        $request = $this->makeRequest($plan, [[$this->planItem($plan), '2']]);
+        $this->act($this->staff, $request, 'submit')->assertOk();
+        $this->act($this->head, $request, 'approve')->assertOk();
+        $this->act($this->procurement, $request, 'approve')->assertOk();
+
+        $this->dashboard($this->management)->assertOk()
+            ->assertJsonPath('data.kpi.requests_awaiting_edo_letter', 1)
+            ->assertJsonMissingPath('data.kpi.requests_awaiting_management');
+    }
+
     public function test_statistics_respect_department_and_organization_scope(): void
     {
         // IT bo‘limi: talabnoma 10 000, so‘rov 2 000 (kelishuvda). Xo‘jalik bo‘limi: talabnoma 1 000, so‘rov 600.
