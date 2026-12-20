@@ -1,0 +1,11 @@
+#!/bin/sh
+# nginx docker-entrypoint tomonidan source qilinadi (*.envsh): qaysi shablon papkasi render qilinishini tanlaydi.
+# Sertifikat bor — HTTPS; yo‘q — vaqtinchalik ACME rejimi (make prod-cert sertifikat olib, nginx'ni qayta ishga tushiradi).
+: "${CERT_DOMAIN:?CERT_DOMAIN berilmagan}"
+if [ -s "/etc/letsencrypt/live/${CERT_DOMAIN}/fullchain.pem" ] && [ -s "/etc/letsencrypt/live/${CERT_DOMAIN}/privkey.pem" ]; then
+    export NGINX_ENVSUBST_TEMPLATE_DIR=/etc/nginx/templates-https
+    echo "procurament: HTTPS rejimi (${CERT_DOMAIN})"
+else
+    export NGINX_ENVSUBST_TEMPLATE_DIR=/etc/nginx/templates-bootstrap
+    echo "procurament: ${CERT_DOMAIN} sertifikati topilmadi — vaqtinchalik ACME rejimi. 'make prod-cert' ni bajaring." >&2
+fi

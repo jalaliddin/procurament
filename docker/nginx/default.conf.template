@@ -1,0 +1,7 @@
+# Local / staging reverse proxy (HTTP). Production HTTPS: docker/nginx/prod/https.conf.template
+server {
+    listen 80 default_server;
+    server_name ${SERVER_NAME};
+
+    include /etc/nginx/snippets/app.conf;
+}

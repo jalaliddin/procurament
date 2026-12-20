@@ -1,0 +1,293 @@
+# Procurement MVP — procurament.urtg.uz
+
+Yillik talabnomadan boshlab ombor tekshiruvi, xarid so‘rovi, ko‘p bosqichli tasdiqlash va SSC xarid jarayonigacha bo‘lgan zanjirni yuritadigan veb-tizim.
+
+| Qatlam | Texnologiya |
+|--------|-------------|
+| Backend | Laravel 13 (PHP 8.4), REST `/api/v1`, Sanctum SPA cookie auth, spatie/permission |
+| Baza | MySQL 8.4 |
+| Frontend | React 19 + TypeScript + Vite, Mantine 9, TanStack Query, React Hook Form + Zod |
+| Infratuzilma | Docker Compose: `nginx`, `backend`, `queue-worker`, `scheduler`, `frontend`, `mysql` (+ production’da `certbot`) |
+
+Batafsil hujjatlar:
+- [PROJECT_PLAN.md](PROJECT_PLAN.md): bosqichlar va holat.
+- [ARCHITECTURE.md](ARCHITECTURE.md): arxitektura va xavfsizlik.
+- [DATABASE.md](DATABASE.md): sxema va ERD.
+- [API_SPEC.md](API_SPEC.md): endpointlar.
+- [ASSUMPTIONS.md](ASSUMPTIONS.md): qabul qilingan biznes qoidalari.
+
+---
+
+## 1. Ubuntu serverni tayyorlash
+
+Ubuntu 22.04 yoki 24.04 uchun. Docker Engine va Compose plagini kerak, Compose **2.24.4+** bo‘lishi shart: prod faylda `!override` ishlatilgan.
+
+```bash
+sudo apt-get update && sudo apt-get install -y ca-certificates curl git make
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] \
+  https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
+sudo apt-get update && sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+sudo usermod -aG docker "$USER"   # keyin qayta login qiling
+docker compose version
+```
+
+Local frontend testlari va lint uchun hostda **Node.js 22+** ham kerak (masalan `nvm` orqali). Backend uchun hostga PHP o‘rnatish shart emas: hamma narsa konteynerda ishlaydi.
+
+Barcha buyruqlar ro‘yxati: `make help`.
+
+---
+
+## 2. Local development
+
+```bash
+make setup      # .env yaratadi, APP_KEY, build, ishga tushirish, migratsiya va demo seed
+```
+
+Ilova http://localhost:8088 da ochiladi. MySQL hostdan `127.0.0.1:3307` portida, `root / root` bilan (faqat local).
+
+| Vazifa | Buyruq |
+|--------|--------|
+| Ishga tushirish / to‘xtatish | `make up` / `make down` |
+| Kod o‘zgarishlari bilan (live kod + Vite HMR) | `make dev` / `make dev-down` |
+| Image’larni qayta qurish | `docker compose up -d --build` |
+| Migratsiya | `make migrate` |
+| Demo seed | `make seed` |
+| Bazani noldan yaratish va demo seed (**ma’lumotlar o‘chadi**) | `make fresh` |
+| Loglar | `make logs` yoki `make logs s=backend` |
+| Artisan | `make artisan c="route:list"` |
+| Konteyner shell | `make shell` |
+| Holat | `make ps` |
+
+`root / root` va `.env.example` dagi qiymatlar **faqat local development uchun**. Production sozlamalari 4-bo‘limda.
+
+### Demo foydalanuvchilar (FAQAT DEVELOPMENT)
+
+> ⚠️ Bu hisoblar faqat `APP_ENV=local|development|testing` muhitida yaratiladi. Production’da `db:seed` faqat tizim ma’lumotnomalarini (rollar, statuslar, bosqich shablonlari) yozadi, demo foydalanuvchi va demo ma’lumot **yaratilmaydi** (bu test bilan tekshirilgan).
+
+Hammasi uchun parol: **`Demo12345`**
+
+| Email | Rol | Tashkilot |
+|-------|-----|-----------|
+| admin@procurament.test | Super Admin | Markaziy apparat |
+| rahbar@procurament.test | Rahbariyat | Markaziy apparat (+ quyi tashkilotlar) |
+| xarid@procurament.test | Xaridlar bo‘limi | Markaziy apparat (+ quyi tashkilotlar) |
+| at.boshliq@procurament.test | Bo‘lim boshlig‘i | AT bo‘limi |
+| at.xodim@procurament.test | Bo‘lim xodimi | AT bo‘limi |
+| xojalik.boshliq@procurament.test | Bo‘lim boshlig‘i | Xo‘jalik bo‘limi |
+| xojalik.xodim@procurament.test | Bo‘lim xodimi | Xo‘jalik bo‘limi |
+| toshkent.boshliq@procurament.test | Bo‘lim boshlig‘i | Toshkent MB |
+| ssc.mutaxassis@procurament.test | SSC mutaxassisi | SSC |
+| ssc.ombor@procurament.test | SSC ombor mudiri | SSC |
+| auditor@procurament.test | Auditor | Markaziy apparat |
+
+Demo seed ma’lumotlari real servislar orqali, joriy yil davomida tarqatilgan sanalar bilan yaratiladi:
+- 4 ta tashkilot, katalog va omborlar;
+- 3 ta yillik talabnoma;
+- har xil statusdagi 13 ta xarid so‘rovi;
+- 6 ta SSC topshirig‘i: o‘z vaqtida, kechikkan va muddati yaqin.
+
+Shuning uchun dashboard va hisobotlar darhol ma’noli ko‘rinadi.
+
+---
+
+## 3. Testlar, lint va build (CI uchun)
+
+| Tekshiruv | Buyruq |
+|-----------|--------|
+| Backend testlar (PHPUnit, alohida MySQL test bazasida) | `make test-backend`, filtr bilan: `make test-backend args="--filter=ApprovalWorkflowTest"` |
+| Frontend testlar (Vitest + Testing Library) | `make test-frontend` (`cd frontend && npm test`) |
+| Hammasi | `make test` |
+| Lint: Pint, ESLint, TypeScript | `make lint` |
+| Frontend production build | `make build-frontend` |
+
+CI pipeline uchun tartib (toza muhitda; dev compose `./backend` ni konteynerga ulaydi):
+
+```bash
+cp .env.example .env && make key
+DEV="docker compose -f docker-compose.yml -f docker-compose.dev.yml"
+$DEV build backend
+$DEV run --rm --no-deps -u "$(id -u):$(id -g)" backend composer install --no-interaction --prefer-dist
+make lint            # Pint + ESLint + TypeScript (frontend uchun avval: cd frontend && npm ci)
+make test-backend    # MySQL’ni o‘zi ishga tushiradi, testlar alohida test bazasida
+(cd frontend && npm test && npm run build)
+$DEV run --rm --no-deps -u "$(id -u):$(id -g)" backend composer audit
+(cd frontend && npm audit --omit=dev)
+```
+
+Muhim testlar:
+- `tests/Feature/EndToEnd/ProcurementScenarioTest.php`: master promptdagi §14 ssenariy API orqali boshidan oxirigacha.
+- Tashkilotlararo izolyatsiya, ikki marta tasdiqlash, omborda bir vaqtdagi chiqim (race), ruxsatlar.
+- `tests/Feature/Seed/DemoSeedTest.php`: demo seed production’da ishlamasligi.
+
+---
+
+## 4. Production’ga o‘rnatish (HTTPS)
+
+Talablar:
+- `procurament.urtg.uz` domenining DNS A-yozuvi serverga yo‘naltirilgan;
+- 80 va 443 portlar ochiq.
+
+```bash
+git clone <repo> /opt/procurament && cd /opt/procurament   # yoki kodni boshqa yo‘l bilan ko‘chiring
+cp .env.production.example .env
+chmod 600 .env
+nano .env        # <...> belgilangan barcha qiymatlarni to‘ldiring (pastga qarang)
+make key         # APP_KEY yaratadi
+make prod-up     # build + ishga tushirish (migratsiyalar backend start’ida avtomatik)
+make prod-seed   # tizim ma’lumotnomalari: rollar, ruxsatlar, statuslar, bosqich shablonlari
+make prod-cert   # Let’s Encrypt sertifikati (birinchi marta)
+make prod-create-admin
+```
+
+### `.env` dagi majburiy qiymatlar
+
+| O‘zgaruvchi | Izoh |
+|-------------|------|
+| `DB_USERNAME` | Ilova foydalanuvchisi (`procurament`). **`root` bo‘lishi mumkin emas** |
+| `DB_PASSWORD` | Kamida 12 belgi, kuchli parol: `openssl rand -base64 32` |
+| `MYSQL_ROOT_PASSWORD` | Boshqa kuchli parol. Faqat MySQL ichki boshqaruvi va zaxira uchun |
+| `APP_KEY` | `make key` yozadi |
+| `CERTBOT_EMAIL` | Let’s Encrypt ogohlantirishlari uchun admin email |
+| `TELEGRAM_*` | Ixtiyoriy. Bot faqat bildirishnoma yuboradi |
+
+Backend konteyneri ishga tushganda xavfsizlik tekshiruvidan o‘tadi. Agar `APP_KEY` bo‘sh bo‘lsa, `APP_DEBUG=true` bo‘lsa, `DB_USERNAME=root` bo‘lsa yoki DB paroli bo‘sh, qisqa yoki namunadagi qiymat bo‘lsa, konteyner **ishga tushmaydi** va sababini logga yozadi.
+
+### HTTPS sertifikati
+
+- Sertifikat bo‘lmaguncha nginx «bootstrap» rejimida ishlaydi: faqat ACME challenge va health, qolgan so‘rovlarga 503 qaytaradi.
+- `make prod-cert` sertifikatni oladi va nginx’ni HTTPS rejimiga o‘tkazadi (HTTP → HTTPS 301, HSTS).
+- Avval sinab ko‘rish uchun: `CERTBOT_STAGING=1 make prod-cert`. Keyin haqiqiy sertifikatga o‘tish uchun staging sertifikatini o‘chirib, `make prod-cert` ni qayta ishga tushiring:
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --entrypoint certbot certbot delete --cert-name procurament.urtg.uz
+  make prod-cert
+  ```
+- `certbot` servisi sertifikatni har 12 soatda yangilashga urinadi, nginx esa uni har 12 soatda qayta o‘qiydi.
+
+### Birinchi administrator
+
+Parol argument sifatida berilmaydi. U interaktiv so‘raladi (kamida 12 belgi, katta va kichik harf, raqam) yoki generatsiya qilinib bir marta ko‘rsatiladi:
+
+```bash
+make prod-create-admin
+# yoki bir qatorda (bosh tashkilot hali bo‘lmasa --organization majburiy):
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec backend \
+  php artisan app:create-admin --name="Ism Familiya" --email=admin@urtg.uz \
+  --organization="Tashkilot to‘liq nomi" --generate-password
+```
+
+Qolgan tashkilotlar, bo‘limlar va foydalanuvchilar admin panel orqali kiritiladi.
+
+### Production boshqaruvi
+
+| Vazifa | Buyruq |
+|--------|--------|
+| Holat | `make prod-ps` |
+| Loglar | `make prod-logs` yoki `make prod-logs s=backend` (Laravel loglari `backend-storage` volume’ida, `storage/logs`, 30 kun saqlanadi) |
+| To‘xtatish (ma’lumotlar saqlanadi) | `make prod-down` |
+| Migratsiya (qo‘lda) | `make prod-migrate` |
+| Image’larni qayta qurish | `make prod-build` |
+
+`migrate:fresh`, `db:wipe` kabi buyruqlar production’da Laravel tomonidan **bloklangan**. `make fresh` production’da ishlamaydi.
+
+### Mavjud MySQL volume haqida
+
+MySQL konteyneri `MYSQL_USER`/`DB_USERNAME` foydalanuvchisini faqat **volume birinchi marta yaratilganda** qo‘shadi. Agar baza avval root bilan ishga tushirilgan bo‘lsa, foydalanuvchini qo‘lda yarating:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec mysql mysql -uroot -p
+```
+```sql
+CREATE USER 'procurament'@'%' IDENTIFIED BY '<DB_PASSWORD bilan bir xil>';
+GRANT ALL PRIVILEGES ON procurament.* TO 'procurament'@'%';
+FLUSH PRIVILEGES;
+```
+
+---
+
+## 5. Zaxira nusxa va tiklash
+
+```bash
+make backup          # local
+make prod-backup     # production
+```
+
+`backups/` ichida ikkita fayl hosil bo‘ladi:
+- `db-YYYYmmdd-HHMMSS.sql.gz`: `mysqldump --single-transaction`, ilovani to‘xtatmasdan olinadi;
+- `storage-YYYYmmdd-HHMMSS.tar.gz`: yuklangan fayllar (`storage/app`).
+
+Fayllar `0600` ruxsat bilan yoziladi va `gzip -t` bilan tekshiriladi. 14 kundan eski nusxalar o‘chiriladi. Sozlash uchun: `BACKUP_DIR=/srv/backups KEEP_DAYS=30 make prod-backup`.
+
+Har kuni avtomatik zaxira uchun `crontab -e` ga qo‘shing:
+
+```cron
+30 2 * * * cd /opt/procurament && make prod-backup >> /var/log/procurament-backup.log 2>&1
+```
+
+> Nusxalarni boshqa serverga yoki obyekt omboriga ham ko‘chiring (`rsync`, `rclone`). Bir serverdagi zaxira disk ishdan chiqsa yo‘qoladi.
+
+**Tiklash.** Joriy baza va berilsa fayllar to‘liq almashtiriladi, shuning uchun avval `make prod-backup` qiling:
+
+```bash
+make prod-restore f=backups/db-20261220-020000.sql.gz files=backups/storage-20261220-020000.tar.gz
+```
+
+Skript tasdiq uchun baza nomini yozishni so‘raydi. Keyin quyidagilarni bajaradi:
+1. ilovani maintenance rejimiga o‘tkazadi va worker’larni to‘xtatadi;
+2. bazani qayta yaratib import qiladi va fayllarni almashtiradi;
+3. migratsiyalarni ishlatadi;
+4. ilovani qayta yoqadi.
+
+Xato bo‘lsa ham ilova va worker’lar qayta yoqiladi.
+
+---
+
+## 6. Yangilash
+
+```bash
+make update
+```
+
+Skript ketma-ket bajaradi:
+1. zaxira nusxa;
+2. `git pull --ff-only`;
+3. `docker compose build --pull`;
+4. qayta ishga tushirish (migratsiyalar avtomatik);
+5. backend sog‘lomligini kutish va `migrate:status` ko‘rsatish.
+
+Muammo bo‘lsa, oldingi kodga qayting va 5-bo‘limdagi kabi so‘nggi zaxiradan tiklang.
+
+---
+
+## 7. Xavfsizlik bo‘yicha qisqa ma’lumot
+
+**Autentifikatsiya va ruxsatlar**
+- Sanctum SPA cookie auth: httpOnly, production’da `Secure` cookie, CSRF (`XSRF-TOKEN`). Token localStorage’da saqlanmaydi.
+- Har bir API endpoint autentifikatsiya, permission va policy bilan himoyalangan.
+- Ma’lumot ko‘rinishi tashkilot va bo‘lim doirasi (scope) bilan cheklangan.
+
+**Rate limit**
+- Login: email+IP bo‘yicha 5/min, IP bo‘yicha 20/min, IP’dan qat’i nazar email bo‘yicha 10/min.
+- API: 240/min. Import: 10/min.
+
+**Proxy va host**
+- Faqat ichki Docker tarmoqlari ishonchli proxy hisoblanadi. nginx mijozdan kelgan `X-Forwarded-*` sarlavhalarini o‘zinikiga almashtiradi, shuning uchun IP’ni soxtalashtirib bo‘lmaydi.
+- Noma’lum `Host` sarlavhasi rad etiladi.
+
+**HTTP sarlavhalari**
+- CSP (`script-src 'self'`), HSTS, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`.
+
+**Production muhiti**
+- `APP_DEBUG=false`, sessiyalar shifrlangan.
+- DB alohida foydalanuvchi bilan ishlaydi (root emas), secretlar faqat `.env` orqali. `.env` Git’ga kirmaydi.
+- Destruktiv artisan buyruqlari bloklangan.
+
+**Fayllar va audit**
+- Fayllar private diskda saqlanadi, yuklab olish faqat policy tekshiruvidan keyin.
+- Audit jurnali o‘zgartirilmaydi (faqat qo‘shiladi).
+
+**Cheklovlar (MVP)**
+- Telegram bot faqat bildirishnoma yuboradi, bot orqali tasdiqlash yo‘q.
+- Tizim rasmiy imzo o‘rnini bosuvchi avtomatik imzo yaratmaydi.

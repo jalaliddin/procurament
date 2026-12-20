@@ -1,0 +1,17 @@
+# Production, sertifikat hali olinmagan: faqat ACME challenge. Ilova HTTP orqali ochilmaydi
+# (sessiya cookie’lari faqat HTTPS’da ishlaydi). Sertifikat olish: make prod-cert
+server {
+    listen 80 default_server;
+    server_name ${SERVER_NAME};
+    server_tokens off;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type text/plain;
+    }
+    location = /nginx-health { access_log off; return 200 "ok\n"; }
+    location / {
+        default_type text/plain;
+        return 503 "HTTPS sozlanmoqda. Administrator: make prod-cert\n";
+    }
+}

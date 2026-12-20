@@ -1,0 +1,63 @@
+# Production override (procurament.urtg.uz, HTTPS):
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build      (yoki: make prod-up)
+#
+# Talablar (.env): APP_ENV=production, APP_KEY, DB_USERNAME (root emas), kuchli DB_PASSWORD va
+# MYSQL_ROOT_PASSWORD, APP_URL=https://..., CERTBOT_EMAIL. Namuna: .env.production.example
+# Birinchi o‘rnatishda sertifikat: make prod-cert (domen DNS’i serverga yo‘naltirilgan bo‘lishi shart).
+
+x-prod-env: &prod-env
+  APP_ENV: production
+  APP_DEBUG: "false"
+  SESSION_SECURE_COOKIE: "true"
+
+services:
+  nginx:
+    ports: !override
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      SERVER_NAME: ${SERVER_NAME:-procurament.urtg.uz}
+      CERT_DOMAIN: ${CERT_DOMAIN:-procurament.urtg.uz}
+    volumes: !override
+      - ./docker/nginx/upstreams.conf.template:/etc/nginx/templates-https/upstreams.conf.template:ro
+      - ./docker/nginx/prod/https.conf.template:/etc/nginx/templates-https/default.conf.template:ro
+      - ./docker/nginx/upstreams.conf.template:/etc/nginx/templates-bootstrap/upstreams.conf.template:ro
+      - ./docker/nginx/prod/bootstrap.conf.template:/etc/nginx/templates-bootstrap/default.conf.template:ro
+      - ./docker/nginx/snippets:/etc/nginx/snippets:ro
+      - ./docker/nginx/prod/10-select-config.envsh:/docker-entrypoint.d/10-select-config.envsh:ro
+      - ./docker/nginx/prod/40-reload-certs.sh:/docker-entrypoint.d/40-reload-certs.sh:ro
+      - ${CERTBOT_DIR:-./docker/certbot}/conf:/etc/letsencrypt:ro
+      - ${CERTBOT_DIR:-./docker/certbot}/www:/var/www/certbot:ro
+
+  # Sertifikatni yangilash (har 12 soatda tekshiradi; nginx yangi sertifikatni o‘zi qayta yuklaydi)
+  certbot:
+    image: certbot/certbot:v5.12.1
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew --quiet; sleep 12h & wait $${!}; done"]
+    volumes:
+      - ${CERTBOT_DIR:-./docker/certbot}/conf:/etc/letsencrypt
+      - ${CERTBOT_DIR:-./docker/certbot}/www:/var/www/certbot
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backend:
+    environment:
+      <<: *prod-env
+      RUN_MIGRATIONS: "true"
+
+  queue-worker:
+    environment: *prod-env
+
+  scheduler:
+    environment: *prod-env
+
+  mysql:
+    environment:
+      # Production’da root faqat ma’muriy ishlar (backup) uchun; ilova alohida foydalanuvchi bilan ulanadi.
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?.env da kuchli MYSQL_ROOT_PASSWORD bering}
+      MYSQL_USER: ${DB_USERNAME:?.env da DB_USERNAME bering (root emas)}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?.env da kuchli DB_PASSWORD bering}
+      MYSQL_CREATE_TEST_DB: "false"

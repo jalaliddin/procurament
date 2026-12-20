@@ -1,0 +1,14 @@
+# Konteynerlar qayta yaratilganda IP o‘zgaradi: Docker DNS (127.0.0.11) orqali qayta aniqlanadi,
+# shuning uchun backend/frontend yangilanganda nginx'ni qayta ishga tushirish shart emas.
+upstream php_backend {
+    zone php_backend 64k;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    server backend:9000 resolve;
+}
+upstream spa_frontend {
+    zone spa_frontend 64k;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    server ${FRONTEND_UPSTREAM} resolve;
+}
+
+map $http_upgrade $connection_upgrade { default upgrade; '' close; }

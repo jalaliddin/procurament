@@ -1,0 +1,47 @@
+# Development override: backend kodi bind-mount, frontend — Vite dev server (HMR).
+services:
+  backend:
+    build:
+      context: ./backend
+      target: dev
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    image: procurament-backend:dev
+    environment:
+      RUN_MIGRATIONS: "false"
+    volumes:
+      - ./backend:/var/www/html
+      - ./backend/storage:/var/www/html/storage
+
+  queue-worker:
+    image: procurament-backend:dev
+    build: !reset null
+    volumes:
+      - ./backend:/var/www/html
+      - ./backend/storage:/var/www/html/storage
+
+  scheduler:
+    image: procurament-backend:dev
+    build: !reset null
+    volumes:
+      - ./backend:/var/www/html
+      - ./backend/storage:/var/www/html/storage
+
+  frontend:
+    image: node:24-slim
+    build: !reset null
+    working_dir: /app
+    command: ["sh", "-c", "npm install && npm run dev -- --host 0.0.0.0 --port 5173"]
+    environment:
+      VITE_API_PROXY: http://nginx
+    volumes:
+      - ./frontend:/app
+
+  nginx:
+    environment:
+      FRONTEND_UPSTREAM: frontend:5173
+
+  mysql:
+    ports:
+      - "127.0.0.1:${DB_FORWARD_PORT:-3307}:3306"

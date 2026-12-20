@@ -1,0 +1,110 @@
+# ASSUMPTIONS — ochiq biznes qoidalari bo‘yicha qabul qilingan taxminlar
+
+Master promptda aniq belgilanmagan biznes qoidalari uchun quyidagi **xavfsiz va sodda default** qarorlar qabul qilindi.
+Har bir taxmin keyinchalik buyurtmachi bilan kelishib o‘zgartirilishi mumkin; o‘zgartirish joyi ko‘rsatilgan.
+
+## A. Tashkiliy tuzilma va ko‘rish doirasi (scope)
+
+| # | Taxmin | Qayerda o‘zgartiriladi |
+|---|--------|------------------------|
+| A1 | Har bir foydalanuvchining bitta **asosiy tashkiloti** (`users.organization_id`) va ixtiyoriy **bo‘limi** (`users.department_id`) bor. | Foydalanuvchilar sahifasi |
+| A2 | Qo‘shimcha tashkilotlarga ruxsat `user_organizations` orqali beriladi; `include_descendants=true` bo‘lsa, shu tashkilotning barcha quyi tashkilotlari ham ko‘rinadi. Asosiy tashkilot uchun ham shu bayroq bor (`users.include_descendants`). | Foydalanuvchi tahriri |
+| A3 | `scope.all` permissioni bo‘lgan foydalanuvchi (Super Admin, Auditor) barcha tashkilotlarni ko‘radi. | Rollar sahifasi |
+| A4 | `scope.organization` permissioni **bo‘lmagan** foydalanuvchi o‘z tashkilotidagi faqat **o‘z bo‘limi** talabnoma va so‘rovlarini ko‘radi (bo‘lim boshlig‘i, mas’ul xodim). Bor bo‘lsa — ruxsat etilgan tashkilotlarning barcha bo‘limlarini (Xaridlar bo‘limi, Rahbariyat). | Rollar sahifasi |
+| A5 | SSC xodimlari so‘rovlarni faqat SSCga topshiriq sifatida kelganidan keyin ko‘radi (topshiriqning `ssc_organization_id` ular doirasida bo‘lsa). | — |
+| A6 | Tizimda bir nechta SSC tashkiloti bo‘lishi mumkin; topshiriq so‘rov tashkilotining eng yaqin ota-tashkilotlari orasidagi SSC ga, topilmasa tizimdagi birinchi faol SSC ga yuboriladi. Tizim sozlamasi `procurement.default_ssc_organization_id` bilan aniq belgilanishi mumkin. | Tizim sozlamalari |
+
+## B. Yillik talabnoma
+
+| # | Taxmin |
+|---|--------|
+| B1 | Bitta bo‘lim bitta yil uchun bitta talabnomaga ega (`UNIQUE(department_id, year)`). Qo‘shimcha ehtiyojlar talabnomani qayta ochib (revision) kiritiladi. |
+| B2 | Talabnoma statuslari: `draft` → `submitted` → `approved` / `returned`; `approved` → `revision` (qayta ochish, faqat bo‘lim boshlig‘i) → `submitted`; `approved` → `closed` (yil yopilishi). |
+| B3 | Tasdiqlashni **bo‘lim boshlig‘i** (`annual_plans.approve`, shu bo‘limdagi) bajaradi. Xaridlar bo‘limining talabnomani alohida kelishishi MVP’da talab qilinmaydi — ular faqat ko‘radi va moslikni so‘rov bosqichida tekshiradi. |
+| B4 | Har bir tasdiqlashda `annual_plan_versions` jadvaliga to‘liq snapshot (bandlar + summalar) yoziladi; bandlarda `approved_*` ustunlari yangilanadi. Limit tekshiruvi **oxirgi tasdiqlangan** qiymatlar bo‘yicha ishlaydi; qayta ochilgan talabnomada ham eski tasdiqlangan limit amal qiladi. |
+| B5 | Kutilayotgan xarid muddati **oy** (1–12) sifatida saqlanadi (Excel importi uchun eng qulay). |
+| B6 | Katalogda yo‘q band «yangi band taklifi» sifatida (`catalog_item_id = NULL`, nomi va o‘lchov birligi majburiy) kiritiladi. Xarid so‘rovida bunday band ham ishlatilishi mumkin, lekin ombor qoldig‘i tekshirilmaydi. |
+| B7 | Band o‘chirish faqat `draft`, `returned`, `revision` holatlarida va unga xarid so‘rovi bog‘lanmagan bo‘lsa mumkin. |
+| B8 | Excel importida **takroriy band** = shu talabnomada (yoki shu fayl ichida) bir xil katalog kodi, yoki katalog kodi bo‘lmasa — bir xil nom + o‘lchov birligi. Takroriylar previewda belgilanadi va foydalanuvchi «o‘tkazib yuborish» yoki «baribir qo‘shish»ni tanlaydi. |
+| B9 | 200 qatordan ortiq import fayllari queue orqali qayta ishlanadi; kichiklari darhol (sinxron). Fayl hajmi chegarasi — 10 MB. |
+
+## C. Ombor
+
+| # | Taxmin |
+|---|--------|
+| C1 | Omborlar SSC tashkilotiga tegishli. Qoldiq `stock_balances` jadvalida tranzaksiya ichida (`lockForUpdate`) yangilanadi, har bir o‘zgarish `stock_movements` jurnaliga yoziladi. Bazada `CHECK` cheklovi: `quantity >= 0`, `0 <= reserved_quantity <= quantity`. |
+| C2 | Operatsiya turlari: `initial` (boshlang‘ich import), `receipt` (kirim), `issue` (chiqim), `adjustment` (tuzatish ±), `reserve` (rezerv), `release` (rezervni bekor qilish), `issue_reserved` (rezervdan berish). |
+| C3 | Xarid so‘rovi yaratuvchisi (`stock.reserve`) so‘rov `draft`/`returned` holatida ekan ombordan rezerv qila oladi. Rezervdan amalda berishni (`issue_reserved`) **ombor mudiri** (`stock.manage`) bajaradi va berish hujjati raqami (`OB-YYYY-NNNNN`) yoziladi. |
+| C4 | So‘rov rad etilsa yoki bekor qilinsa, berilmagan rezervlar avtomatik bo‘shatiladi (`release`). |
+| C5 | Ombor mosligi faqat **katalog ID** bo‘yicha aniqlanadi; foydalanuvchi texnik xususiyatlarni ko‘rib «mos keladi» deb tasdiqlamaguncha rezerv qilib bo‘lmaydi. Nom bo‘yicha avtomatik moslik yo‘q. |
+| C6 | Yillik talabnoma limiti so‘rovning **umumiy ehtiyoj miqdori** bo‘yicha hisoblanadi (ombordan rezerv qilingan qism ham ehtiyojning bir qismi). Xarid summasi esa faqat xarid qilinadigan miqdor (`quantity − reserved`) bo‘yicha. |
+
+## D. Xarid so‘rovi va tasdiqlash
+
+| # | Taxmin |
+|---|--------|
+| D1 | Xarid so‘rovi faqat **tasdiqlangan** (`approved` yoki `revision` — oxirgi tasdiqlangan versiyasi bor) yillik talabnoma bandlariga bog‘lanadi. |
+| D2 | Statuslar: `draft`, `submitted_to_head`, `procurement_review`, `procurement_agreed`, `returned`, `rejected`, `management_review`, `management_approved`, `sent_to_ssc`, `accepted_by_ssc`, `in_procurement`, `completed`, `cancelled`. Kim qaytargan/rad etgani `approvals` va timeline’da saqlanadi. |
+| D3 | Xaridlar bo‘limi kelishgach (`procurement_agreed`) «Rahbariyatga yuborish» alohida amal sifatida bajariladi. |
+| D4 | Rahbar tasdiqlaganda shu tranzaksiyada SSC topshirig‘i (`TX-YYYY-NNNNN`, xat raqami ham shu) yaratiladi va tizim avtomatik `send_to_ssc` amalini bajaradi → `sent_to_ssc` (timeline’da ikkala yozuv ham bor, ikkinchisi «tizim» belgisi bilan). Topshiriq xati PDF aynan shu avtomatik qadamda — rahbariyat tasdig‘i yozilgandan keyin — yaratiladi, shuning uchun kelishuv tarixida barcha bosqichlar bor. SSC tashkiloti sozlamadagi `procurement.default_ssc_organization_id`, bo‘lmasa birinchi faol SSC tashkiloti; hech biri bo‘lmasa tasdiqlash bekor qilinadi (`ssc_not_configured`). Muddat = bugun + `procurement.assignment_due_days`, agar so‘rovdagi `needed_by` erta bo‘lsa — o‘sha sana. |
+| D5 | Limitdan oshgan so‘rovni yuborish uchun `purchase_requests.exceed_limit` permissioni va majburiy asoslash kerak. Standart rollarda bu permission faqat Super Adminda; admin boshqa rolga berishi mumkin. |
+| D6 | Bo‘lim boshlig‘i o‘zi yaratgan so‘rovni ham tasdiqlashi mumkin (MVP soddaligi uchun). |
+| D7 | Qaytarilgan (`returned`) so‘rov tahrirlanib qayta yuboriladi va yana bo‘lim boshlig‘idan boshlanadi. `rejected` — yakuniy holat. |
+| D8 | Bekor qilish: yaratuvchi `draft`/`returned` holatida; `purchase_requests.cancel_any` egasi istalgan yakunlanmagan holatda (sabab majburiy). |
+| D9 | Statuslarning nomi va rangi, o‘tishlarning faolligi va izoh majburiyligi admin tomonidan sozlanadi (`request_statuses`, `workflow_transitions`). Yangi status kodi qo‘shish yoki ketma-ketlikni buzadigan o‘tish yaratish UI orqali mumkin emas — bu kod o‘zgarishini talab qiladi. |
+| D10 | Limit hisobi: bandning ishlatilgani = shu band bo‘yicha `draft`, `returned`, `rejected`, `cancelled` dan boshqa barcha so‘rovlardagi miqdor va summa. Yuborishda (`submit`) tegishli talabnoma bandlari `FOR UPDATE` bilan qulflanadi, shuning uchun parallel yuborilgan so‘rovlar limitni birgalikda oshira olmaydi. Buning uchun MySQL sessiyasi `READ COMMITTED` darajasida ishlaydi (`DB_ISOLATION_LEVEL`); barcha invariantlar aniq qulflarga tayanadi. |
+| D11 | Rezerv faqat katalogga bog‘langan band uchun, foydalanuvchi ombordagi tovar mosligini tasdiqlagandan keyin qilinadi; rezerv miqdori xarid qilinadigan miqdordan ayiriladi. Rad etish, bekor qilish va qoralamani o‘chirish faol rezervlarni avtomatik bo‘shatadi. Rezervdagi bandning talabnoma pozitsiyasini almashtirish yoki miqdorini rezervdan kam qilish mumkin emas. |
+
+## E. SSC xarid jarayoni
+
+| # | Taxmin |
+|---|--------|
+| E1 | SSC topshiriqni qabul qilganda (`procurement.accept`) mas’ul mutaxassis biriktiriladi va faol bosqich shablonlaridan bosqichlar nusxalanadi. Rejalashtirilgan sanalar shablondagi `default_duration_days` bo‘yicha ketma-ket hisoblanadi; mutaxassis ularni o‘zgartira oladi. |
+| E2 | Birinchi bosqich boshlanganda so‘rov `in_procurement` ga o‘tadi. Barcha bosqichlar `completed`/`skipped` bo‘lgach «Xaridni yakunlash» amali ochiladi → `completed`. |
+| E3 | Bosqich kechikkan: `actual_end_date IS NULL` va `planned_end_date < bugun (Asia/Tashkent)`. Yakunlangan bo‘lsa: `actual_end_date > planned_end_date`. Kechikish kunlarda ko‘rsatiladi. |
+| E4 | Bosqich shablonlarining o‘zgarishi faqat yangi topshiriqlarga ta’sir qiladi; mavjud topshiriqlardagi bosqichlar nusxa bo‘lib qoladi. |
+| E5 | Mas’ul faqat shu SSC tashkiloti (yoki quyi bo‘linmasi) xodimi bo‘lishi mumkin: faol, `procurement.manage` huquqiga ega. Barcha huquqli tizim administratori SSC xodimi hisoblanmaydi. Mas’ul almashtirilganda yakunlanmagan bosqichlar ham yangi mas’ulga o‘tadi, yakunlanganlari tarixda qoladi. |
+| E6 | Bosqichni o‘tkazib yuborish (`skipped`) sababi izohda majburiy. Boshlangan va haqiqiy tugash sanasi kelajakda bo‘lmaydi, tugash boshlanishdan oldin bo‘lmaydi; sana ko‘rsatilmasa bugungi sana qo‘yiladi. Bosqichlar ketma-ketligi majburiy emas (amalda parallel ketishi mumkin). |
+| E7 | Topshiriq muddati kechikishi: yakunlanmagan bo‘lsa bugun − muddat, yakunlangan bo‘lsa yakunlangan sana − muddat (kunlarda). «Muddati o‘tgan» ro‘yxati: faol topshiriq muddati o‘tgan yoki yakunlanmagan bosqichi muddati o‘tgan. |
+| E8 | Topshiriq xati korxona nomidan, shuning uchun uni qayta yaratish (rekvizitlar o‘zgarganda) xaridlar bo‘limi yoki administrator huquqi; SSC xatni o‘zgartira olmaydi. Xat qo‘lda yuklanmaydi va almashtirilmaydi. |
+
+## F. Hujjatlar, bildirishnomalar, sozlamalar
+
+| # | Taxmin |
+|---|--------|
+| F1 | Ruxsat etilgan fayl turlari: pdf, doc, docx, xls, xlsx, jpg, jpeg, png, zip. Maksimal hajm — 20 MB (`ATTACHMENT_MAX_KB`). Fayllar `storage/app/private` da tasodifiy nom bilan saqlanadi. |
+| F2 | Hujjatni «almashtirish» yangi versiya yaratadi; eski versiya o‘chirilmaydi (`is_current=false`), tarixda ko‘rinadi. |
+| F3 | Telegram bot faqat bildirishnoma yuboradi. Bog‘lash: profil sahifasida bir martalik kod (15 daqiqa amal qiladi) → `t.me/<bot>?start=<kod>`. Webhook (`TELEGRAM_WEBHOOK_SECRET` bilan) yoki `php artisan telegram:poll` orqali qabul qilinadi. |
+| F4 | Telegram umumiy yoqish/o‘chirish — tizim sozlamasi `telegram.enabled`; token bo‘lmasa avtomatik o‘chiq hisoblanadi. |
+| F5 | «Muddat yaqinlashdi» — rejalashtirilgan tugash sanasiga 2 kun (`procurement.deadline_warning_days`) qolganda, har kuni 09:00 (Toshkent) da scheduler orqali. |
+| F6 | Valyuta MVP’da faqat `UZS`; barcha pul jadvallarida `currency CHAR(3)` ustuni bor. |
+| F7 | Bazada sana-vaqt UTC’da saqlanadi; API ISO-8601 (UTC, `Z`) qaytaradi; UI `Asia/Tashkent` da ko‘rsatadi. Faqat sana (`DATE`) maydonlari zonasiz. |
+| F8 | Login — email + parol. 5 noto‘g‘ri urinishdan keyin 1 daqiqa bloklanadi. |
+| F9 | Bildirishnoma qabul qiluvchilari: yuborildi → bo‘lim boshlig‘i (`approve_department`, shu bo‘lim); xaridlar ko‘rigi → `review_procurement` (tashkilot doirasi); rahbar tasdig‘i → `approve_management`; qaytarildi/rad etildi/tasdiqlandi/SSC qabul qildi → so‘rov muallifi; SSCga yuborildi → shu SSC’dagi `procurement.accept` xodimlari; yakunlandi → muallif + bo‘lim boshlig‘i + xaridlar bo‘limi; bekor qilindi → muallif + mas’ul. Amalni bajargan shaxs o‘ziga xabar olmaydi; har bir qabul qiluvchi uchun hujjatni ko‘rish huquqi qayta tekshiriladi (`Gate::allows('view')`). |
+| F10 | Muddat tekshiruvi har kuni 09:00 (Toshkent). Har bir topshiriq/bosqich muddati uchun «yaqinlashmoqda» va «o‘tib ketdi» xabari bir martadan yuboriladi (kalit: obyekt + hodisa + muddat sanasi); muddat o‘zgartirilsa — qayta yuboriladi. Qabul qiluvchi — mas’ul, mas’ul bo‘lmasa SSC’ning `procurement.accept` xodimlari. |
+| F11 | Foydalanuvchi har bir hodisa uchun kanalni (tizimda / Telegram) o‘zi tanlaydi; standart — ikkalasi yoqilgan. Telegram xabari faqat umumiy sozlama yoqilgan, token mavjud va hisob bog‘langan bo‘lsa yuboriladi. |
+
+## G. Dashboard va hisobotlar
+
+| # | Taxmin |
+|---|--------|
+| G1 | Dashboard va hisobotlar ma’lumotni faqat foydalanuvchi ko‘rish doirasidan oladi (ro‘yxatlardagi `visibleTo` bilan bir xil). Har bir bo‘lim (talabnoma, so‘rov, SSC, ombor) faqat tegishli `*.view` ruxsati bo‘lsa hisoblanadi. Filtrlar doiraga qo‘shimcha qo‘llanadi — begona tashkilot filtri bo‘sh natija beradi. |
+| G2 | «Yil» filtri: talabnomalar — talabnoma yili; so‘rovlar va SSC topshiriqlari — so‘rov sanasi (`request_date`) yili; ombor harakatlari — harakat sanasi (Toshkent). Standart — joriy yil. |
+| G3 | Qoralama so‘rovlar statistikaga kirmaydi. Summalarda (status filtri tanlanmagan bo‘lsa) rad etilgan va bekor qilingan so‘rovlar hisobga olinmaydi; talabnoma «foydalanilgan» summasi limit qoidasi bilan bir xil (`draft`, `returned`, `rejected`, `cancelled` dan tashqari). |
+| G4 | Kategoriya filtri qator darajasida: summa faqat tanlangan kategoriya (va subkategoriyalari) qatorlari bo‘yicha. So‘rov qatori kategoriyasi — katalog TMB kategoriyasi, bo‘lmasa talabnoma qatori kategoriyasi. Reyestr kabi hujjat darajasidagi hisobotlarda — shu kategoriyadagi qatori bor so‘rovlar (summa — butun so‘rov). |
+| G5 | «Status» filtri so‘rov statusiga tegishli; SSC topshiriqlari uchun — topshiriqqa tegishli so‘rov statusi. SSC hisobotida alohida «topshiriq holati» filtri bor. |
+| G6 | Ombor hisoboti davr boshidagi qoldiqni davr boshigacha bo‘lgan oxirgi jurnal yozuvining `balance_after` qiymatidan oladi; qiymat — davr oxiridagi qoldiq × oxirgi kirim narxi. |
+| G7 | Hisobot jadvali serverda sahifalanadi, jami esa barcha qatorlar bo‘yicha hisoblanadi (MVP hajmi — o‘n minglab qatorgacha). PDF’da 2000 qatordan ko‘pi kesiladi (to‘liq ma’lumot — Excel’da). Har bir eksport audit jurnaliga yoziladi. |
+| G8 | Audit jurnali faqat o‘qiladi. `audit.view` + `scope.all` — barcha yozuvlar; `scope.all` bo‘lmasa — faqat o‘z doirasidagi tashkilot xodimlari bajargan amallar. |
+
+## H. Demo ma’lumot va production
+
+| # | Taxmin |
+|---|--------|
+| H1 | Demo ma’lumot (§13) faqat `APP_ENV=local|development|testing` da seed qilinadi. Production’da `db:seed` faqat tizim ma’lumotnomalarini (rollar, ruxsatlar, statuslar, workflow o‘tishlari, bosqich shablonlari) yozadi. Demo parol — `Demo12345`, hisoblar `@procurament.test` domenida. |
+| H2 | Demo ma’lumot real servislar orqali yaratiladi (workflow, limit, ombor tranzaksiyalari, audit — haqiqiy jarayon bilan bir xil). Sanalar joriy yil boshidan bugungacha tarqatiladi (yil boshida — mutanosib siqiladi), kelajak sanasi yozilmaydi; qayta ishga tushirish hech narsa qo‘shmaydi. |
+| H3 | Birinchi Super Admin — `php artisan app:create-admin`. Parol buyruq qatorida berilmaydi (shell tarixi/process ro‘yxatiga tushmasligi uchun): interaktiv so‘raladi yoki `--generate-password` bilan bir marta ko‘rsatiladi. Talab: kamida 12 belgi, katta va kichik harf, raqam. Bosh tashkilot bo‘lmasa — `--organization` nomi bilan `HQ` kodli bosh tashkilot yaratiladi. |
+| H4 | Telegram bildirishnomalari standart holatda o‘chiq (`telegram.enabled=false`); administrator sozlamalarda yoqadi (token `.env` da bo‘lishi kerak). |
+| H5 | Production’da bitta domen (`procurament.urtg.uz`) va Let’s Encrypt sertifikati; boshqa domen — `.env` da `CERT_DOMAIN`/`SERVER_NAME`/`APP_URL`/`SANCTUM_STATEFUL_DOMAINS`. Reverse proxy sifatida faqat shu compose’dagi nginx ishonchli; tizim oldida yana bir proxy/CDN bo‘lsa, `trustProxies` ro‘yxatiga uning manzili qo‘shilishi kerak. |
+| H6 | Zaxira bir xil serverdagi `backups/` papkaga olinadi (14 kun); serverdan tashqariga ko‘chirish (rsync/rclone) — administrator vazifasi (README’da ko‘rsatilgan). Tiklash bazani to‘liq almashtiradi va bazaning nomini yozib tasdiqlashni talab qiladi. |
+| H7 | Production MySQL ilova foydalanuvchisi o‘z bazasiga to‘liq huquqqa ega (migratsiyalar uchun). `MYSQL_USER` faqat volume birinchi yaratilganda qo‘shiladi; eski volume uchun foydalanuvchi qo‘lda yaratiladi (README). |

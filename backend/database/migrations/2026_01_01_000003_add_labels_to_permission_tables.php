@@ -1,0 +1,28 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('roles', function (Blueprint $table) {
+            $table->string('label')->nullable()->after('name');
+            $table->string('description')->nullable()->after('label');
+            $table->boolean('is_system')->default(false)->after('guard_name');
+        });
+
+        Schema::table('permissions', function (Blueprint $table) {
+            $table->string('label')->nullable()->after('name');
+            $table->string('group', 50)->nullable()->after('label')->index();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('roles', fn (Blueprint $t) => $t->dropColumn(['label', 'description', 'is_system']));
+        Schema::table('permissions', fn (Blueprint $t) => $t->dropColumn(['label', 'group']));
+    }
+};
