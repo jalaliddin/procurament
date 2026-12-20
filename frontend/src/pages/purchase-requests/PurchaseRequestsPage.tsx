@@ -1,6 +1,6 @@
 import { Badge, Button, Group, MultiSelect, SegmentedControl, Stack, Text, Tooltip } from '@mantine/core';
 import { IconAlertTriangle, IconPlus } from '@tabler/icons-react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useList } from '@/api/crud';
 import { useLookups } from '@/api/lookups';
@@ -16,7 +16,9 @@ export function PurchaseRequestsPage() {
   const navigate = useNavigate();
   const { can } = useAuth();
   const { data: lookups } = useLookups();
-  const table = useTableState({ column: 'id', direction: 'desc' }, { scope: 'all' });
+  const [searchParams] = useSearchParams();
+  const initialStatus = searchParams.get('status') ?? undefined;
+  const table = useTableState({ column: 'id', direction: 'desc' }, { scope: 'all', ...(initialStatus ? { status: initialStatus } : {}) });
   const scope = (table.filters.scope as string) ?? 'all';
   const params = {
     ...table.params,

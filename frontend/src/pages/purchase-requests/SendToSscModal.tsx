@@ -16,6 +16,7 @@ export function SendToSscModal({ request, onClose, onDone }: { request: Purchase
   const [date, setDate] = useState<string | null>(todayTashkent());
   const [comment, setComment] = useState('');
   const [errors, setErrors] = useState<Record<string, string[]>>({});
+  const [clientFilesError, setClientFilesError] = useState<string | null>(null);
 
   const send = useMutation({
     mutationFn: () => {
@@ -38,10 +39,11 @@ export function SendToSscModal({ request, onClose, onDone }: { request: Purchase
 
   const filesKey = validateEdoFiles(files);
   const serverFileErrors = Object.entries(errors).filter(([k]) => k === 'files' || k.startsWith('files.')).flatMap(([, v]) => v);
-  const filesError = errors.client_files?.[0] ?? serverFileErrors[0];
+  const filesError = clientFilesError ?? serverFileErrors[0];
 
   const submit = () => {
-    if (filesKey) { setErrors({ client_files: [t(filesKey)] }); return; }
+    if (filesKey) { setClientFilesError(t(filesKey)); return; }
+    setClientFilesError(null);
     setErrors({});
     send.mutate();
   };
@@ -51,7 +53,7 @@ export function SendToSscModal({ request, onClose, onDone }: { request: Purchase
       <Stack>
         <Text size="sm" c="dimmed">{t('requests.edo.hint', { max: EDO_MAX_FILES })}</Text>
         <FileInput multiple label={t('requests.edo.files')} withAsterisk placeholder={t('requests.edo.filesPlaceholder')} clearable
-          value={files} onChange={(v) => { setFiles(v); setErrors((e) => ({ ...e, client_files: [] })); }} error={filesError}
+          value={files} onChange={(v) => { setFiles(v); setClientFilesError(null); }} error={filesError}
           valueComponent={() => <Text size="sm">{t('requests.edo.selected', { count: files.length })}</Text>} />
         {files.length > 0 && (
           <Stack gap={2}>
