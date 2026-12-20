@@ -43,7 +43,7 @@ export default {
     returnedBy: '{{stage}} ({{name}}) qayta ishlashga qaytardi',
     approvalsTab: 'Kelishuv tarixi',
     noApprovals: 'Hali kelishuv bo‘lmagan',
-    noApprovalsHint: 'So‘rov yuborilgach bo‘lim boshlig‘i, xaridlar bo‘limi va rahbariyat qarorlari shu yerda ko‘rinadi.',
+    noApprovalsHint: 'So‘rov yuborilgach bo‘lim boshlig‘i va xaridlar bo‘limi qarorlari shu yerda ko‘rinadi.',
     assignment: 'SSC topshirig‘i',
     openAssignment: 'Xarid jarayonini ko‘rish',
     ssc: 'SSC',
