@@ -1,0 +1,109 @@
+/* Dashboard: to‘q ko‘k hero karta va guruhlangan ko‘rsatkichlar */
+.hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-md);
+  padding: 22px 26px;
+  margin-bottom: var(--mantine-spacing-lg);
+  border-radius: var(--mantine-radius-lg);
+  background: linear-gradient(120deg, #13294b 0%, #1a3a6b 55%, var(--mantine-color-brand-7) 100%);
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(19, 41, 75, 0.18);
+}
+
+.heroLabel {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.heroValue {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.1;
+  margin: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.heroHint {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: var(--mantine-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.heroSide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--mantine-spacing-sm);
+  flex-shrink: 0;
+}
+
+.heroIcon {
+  color: rgba(255, 255, 255, 0.18);
+}
+
+.heroYear {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.group {
+  height: 100%;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 100%;
+  padding: 10px 12px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-surface);
+}
+
+.stat[data-tone='critical'] {
+  background: var(--mantine-color-red-0);
+}
+
+.statValue {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat[data-tone='critical'] .statValue {
+  color: var(--mantine-color-red-7);
+}
+
+.statLink {
+  display: block;
+  height: 100%;
+  border-radius: var(--mantine-radius-md);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.statLink:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(19, 41, 75, 0.1);
+}
+
+@media (max-width: 36em) {
+  .hero {
+    padding: 18px;
+  }
+
+  .heroValue {
+    font-size: 30px;
+  }
+
+  .heroIcon {
+    display: none;
+  }
+}
