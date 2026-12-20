@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDebouncedValue } from '@mantine/hooks';
 import { ActionIcon, Alert, Badge, Button, Checkbox, Group, Modal, NumberInput, Paper, Radio, Stack, Table, Text, Textarea, TextInput, Tooltip } from '@mantine/core';
 import { IconAlertTriangle, IconBuildingWarehouse, IconLockOpen } from '@tabler/icons-react';
@@ -65,9 +65,10 @@ export function RequestItemsTab({ request, onChanged }: { request: PurchaseReque
                   </Table.Td>
                   <Table.Td>
                     <Stack gap={4}>
-                      {item.catalog_item_id ? (
+                      {item.catalog_item_id || request.can?.stock_check ? (
                         <Group gap={6} wrap="nowrap">
-                          {item.stock_available_quantity !== null && (
+                          {!item.catalog_item_id && <Text size="xs" c="dimmed">{t('requests.notInCatalog')}</Text>}
+                          {item.catalog_item_id && item.stock_available_quantity !== null && (
                             <Tooltip label={t('requests.checkedAt', { at: formatDateTime(item.stock_checked_at) })}>
                               <Badge variant="light" color={Number(item.stock_available_quantity) > 0 ? 'teal' : 'gray'}>{t('requests.inStock', { qty: formatQty(item.stock_available_quantity), unit })}</Badge>
                             </Tooltip>
@@ -82,7 +83,8 @@ export function RequestItemsTab({ request, onChanged }: { request: PurchaseReque
                       {activeReservations.map((r) => (
                         <Group key={r.id} gap={4} wrap="nowrap">
                           <Badge size="sm" variant="dot" color={r.status === 'active' ? 'blue' : 'green'}>
-                            {t('requests.reservedFrom', { qty: formatQty(r.status === 'released' ? r.issued_quantity : r.quantity), warehouse: r.warehouse?.name ?? '' })} · {r.status_label}
+                            {t('requests.reservedFrom', { qty: formatQty(r.status === 'released' ? r.issued_quantity : r.quantity), warehouse: r.warehouse?.name ?? '' })}
+                            {r.catalog_item && r.catalog_item.id !== item.catalog_item_id ? ` (${r.catalog_item.name})` : ''} · {r.status_label}
                           </Badge>
                           {r.status === 'active' && request.can?.reserve && (
                             <Tooltip label={t('stock.release')}>
@@ -131,6 +133,8 @@ export function StockModal({ request, item, onClose, onChanged }: { request: Pur
   const check = useQuery({
     queryKey: ['request-stock-check', request.id, item.id],
     queryFn: async () => (await api.post<{ data: StockCheckResult }>(`/purchase-requests/${request.id}/items/${item.id}/stock-check`)).data.data,
+    // Katalogsiz bandda aniq moslik yo‘q — faqat o‘xshash TMB qidiriladi.
+    enabled: !!item.catalog_item_id,
     gcTime: 0,
   });
   const similarQuery = debouncedSearch?.trim() || undefined;
@@ -144,6 +148,9 @@ export function StockModal({ request, item, onClose, onChanged }: { request: Pur
   // Qidiruv o‘zgarib tanlangan o‘xshash qator ro‘yxatdan chiqib ketsa, tanlov bekor bo‘ladi.
   const active = selection && (selection.catalogItemId === null || similarRows.some((r) => r.catalog_item_id === selection.catalogItemId && r.warehouse_id === selection.warehouseId)) ? selection : null;
   const radioValue = active ? (active.catalogItemId === null ? `e:${active.warehouseId}` : `s:${active.catalogItemId}:${active.warehouseId}`) : null;
+  // Tanlov o‘zgarsa yoki qator ro‘yxatdan chiqib ketsa, «mos keladi» tasdig‘i va tanlov bekor bo‘ladi.
+  useEffect(() => { setConfirmed(false); }, [radioValue]);
+  useEffect(() => { if (selection && !active) setSelection(null); }, [selection, active]);
   const select = (value: string) => {
     const [kind, a, b] = value.split(':');
     if (kind === 'e') {
@@ -209,7 +216,9 @@ export function StockModal({ request, item, onClose, onChanged }: { request: Pur
 
             <Text fw={600} size="sm">{t('requests.similarTitle')}</Text>
             <TextInput aria-label={t('requests.similarSearch')} size="xs" value={search ?? similar.data?.query ?? ''} onChange={(e) => setSearch(e.currentTarget.value)} />
-            {similar.isLoading ? <Text size="sm" c="dimmed">{t('common.loading')}</Text> : !similarRows.length ? (
+            {similar.isLoading ? <Text size="sm" c="dimmed">{t('common.loading')}</Text> : similar.isError && !similarRows.length ? (
+              <Text size="sm" c="red">{t('requests.similarError')}</Text>
+            ) : !similarRows.length ? (
               <Text size="sm" c="dimmed">{t('requests.similarEmpty')}</Text>
             ) : (
               <Table verticalSpacing={6}>
@@ -248,7 +257,7 @@ export function StockModal({ request, item, onClose, onChanged }: { request: Pur
               disabled={!active} value={quantity} onChange={(v) => setQuantity(String(v))} error={errors.quantity?.[0]}
               rightSection={<Text size="xs" c="dimmed">{unit}</Text>} />
             <Checkbox checked={confirmed} onChange={(e) => setConfirmed(e.currentTarget.checked)} disabled={!active}
-              label={t('requests.matchConfirm')} description={t('requests.matchConfirmHint')} error={errors.match_confirmed?.[0]} />
+              label={t('requests.matchConfirm')} description={active.catalogItemId === null ? t('requests.matchConfirmHint') : t('requests.matchConfirmSimilarHint')} error={errors.match_confirmed?.[0]} />
             <Group justify="flex-end">
               <Button variant="default" onClick={onClose}>{t('common.close')}</Button>
               <Button onClick={() => reserve.mutate()} loading={reserve.isPending} disabled={!active || !confirmed || !(Number(quantity) > 0)}>{t('requests.reserve')}</Button>

@@ -22,11 +22,11 @@ const row = (o: Partial<SimilarStockRow>): SimilarStockRow => ({
 
 const exact = { catalog_item_id: 10, warehouses: [{ warehouse_id: 1, warehouse: 'Asosiy ombor', quantity: '5.000', reserved_quantity: '0.000', available_quantity: '5.000' }], total_available: '5.000', checked_at: null };
 
-function setup(results: SimilarStockRow[], extra: Parameters<typeof mockApi>[0] = {}) {
+function setup(results: SimilarStockRow[] | (() => SimilarStockRow[]), extra: Parameters<typeof mockApi>[0] = {}) {
   const api = mockApi({
     'POST /purchase-requests/1/items/5/stock-check': { data: { data: exact } },
     'GET /purchase-requests/1/items/5/similar-stock': (config) => ({
-      data: { data: { query: (config.params as { q?: string } | undefined)?.q ?? 'printer hp 1010', results } },
+      data: { data: { query: (config.params as { q?: string } | undefined)?.q ?? 'printer hp 1010', results: typeof results === 'function' ? results() : results } },
     }),
     'POST /purchase-requests/1/items/5/reserve': { data: {} },
     ...extra,
@@ -100,5 +100,35 @@ describe('StockModal o‘xshash TMBlar', () => {
   it('natija bo‘lmasa xabar chiqadi', async () => {
     setup([]);
     expect(await screen.findByText('O‘xshash TMB topilmadi')).toBeInTheDocument();
+  });
+
+  it('aniq moslik belgilangandan so‘ng o‘xshash qator tanlansa belgi tushadi va Band qilish o‘chiq', async () => {
+    setup([row({})]);
+    await screen.findByText('Printer HP 1020');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('radio', { name: 'Asosiy ombor' }));
+    await user.click(screen.getByRole('checkbox'));
+    expect(screen.getByRole('checkbox')).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Printer HP 1020 — Markaziy ombor' }));
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Band qilish' })).toBeDisabled();
+    expect(screen.getByText(/so‘rovdagi band emas/)).toBeInTheDocument();
+  });
+
+  it('qidiruv natijasidan tanlangan qator chiqib ketsa blok yashirinadi va qator qaytsa tanlanmaydi', async () => {
+    let rows = [row({})];
+    setup(() => rows);
+    await screen.findByText('Printer HP 1020');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('radio', { name: 'Printer HP 1020 — Markaziy ombor' }));
+    expect(screen.getByRole('button', { name: 'Band qilish' })).toBeInTheDocument();
+    rows = [];
+    await user.type(screen.getByLabelText('Qidiruv'), 'a');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Band qilish' })).not.toBeInTheDocument());
+    rows = [row({})];
+    await user.type(screen.getByLabelText('Qidiruv'), 'b');
+    await screen.findByText('Printer HP 1020');
+    expect(screen.queryByRole('button', { name: 'Band qilish' })).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Printer HP 1020 — Markaziy ombor' })).not.toBeChecked();
   });
 });
