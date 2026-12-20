@@ -8,7 +8,7 @@ read -r -a COMPOSE_CMD <<< "$COMPOSE"
 MODE="${NGINX_MODE:-$(env_get NGINX_MODE)}"
 [ "${MODE:-https}" != "proxy" ] || die "NGINX_MODE=proxy: sertifikatni serverdagi nginx boshqaradi (masalan: sudo certbot --nginx -d <domen>). README: «Serverda o‘z nginx’ingiz bo‘lsa»."
 
-DOMAIN="${CERT_DOMAIN:-$(env_get CERT_DOMAIN)}"; DOMAIN="${DOMAIN:-procurament.urtg.uz}"
+DOMAIN="${CERT_DOMAIN:-$(env_get CERT_DOMAIN)}"; DOMAIN="${DOMAIN:-procurement.urtg.uz}"
 EMAIL="${CERTBOT_EMAIL:-$(env_get CERTBOT_EMAIL)}"
 CERT_DIR="${CERTBOT_DIR:-$(env_get CERTBOT_DIR)}"; CERT_DIR="${CERT_DIR:-./docker/certbot}"
 [ -n "$EMAIL" ] && [[ "$EMAIL" != *"<"* ]] || die ".env da CERTBOT_EMAIL ni bering."

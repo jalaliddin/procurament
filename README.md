@@ -1,4 +1,4 @@
-# Procurement MVP — procurament.urtg.uz
+# Procurement MVP — procurement.urtg.uz
 
 Yillik talabnomadan boshlab ombor tekshiruvi, xarid so‘rovi, ko‘p bosqichli tasdiqlash va SSC xarid jarayonigacha bo‘lgan zanjirni yuritadigan veb-tizim.
 
@@ -127,7 +127,7 @@ Muhim testlar:
 ## 4. Production’ga o‘rnatish (HTTPS)
 
 Talablar:
-- `procurament.urtg.uz` domenining DNS A-yozuvi serverga yo‘naltirilgan;
+- `procurement.urtg.uz` domenining DNS A-yozuvi serverga yo‘naltirilgan;
 - 80 va 443 portlar ochiq.
 
 ```bash
@@ -161,7 +161,7 @@ Backend konteyneri ishga tushganda xavfsizlik tekshiruvidan o‘tadi. Agar `APP_
 - `make prod-cert` sertifikatni oladi va nginx’ni HTTPS rejimiga o‘tkazadi (HTTP → HTTPS 301, HSTS).
 - Avval sinab ko‘rish uchun: `CERTBOT_STAGING=1 make prod-cert`. Keyin haqiqiy sertifikatga o‘tish uchun staging sertifikatini o‘chirib, `make prod-cert` ni qayta ishga tushiring:
   ```bash
-  docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --entrypoint certbot certbot delete --cert-name procurament.urtg.uz
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --entrypoint certbot certbot delete --cert-name procurement.urtg.uz
   make prod-cert
   ```
 - `certbot` servisi sertifikatni har 12 soatda yangilashga urinadi, nginx esa uni har 12 soatda qayta o‘qiydi.
@@ -180,14 +180,14 @@ HTTP_PORT=127.0.0.1:8073
 HTTPS_PORT=127.0.0.1:8443
 ```
 
-`127.0.0.1` majburiy: ilova internetdan to‘g‘ridan-to‘g‘ri, HTTPS’siz ochilmasligi kerak. `APP_URL=https://procurament.urtg.uz` o‘zgarmaydi.
+`127.0.0.1` majburiy: ilova internetdan to‘g‘ridan-to‘g‘ri, HTTPS’siz ochilmasligi kerak. `APP_URL=https://procurement.urtg.uz` o‘zgarmaydi.
 
-**2. Serverdagi nginx sozlamasi:** `/etc/nginx/sites-available/procurament.urtg.uz`
+**2. Serverdagi nginx sozlamasi:** `/etc/nginx/sites-available/procurement.urtg.uz`
 
 ```nginx
 server {
     listen 80;
-    server_name procurament.urtg.uz;
+    server_name procurement.urtg.uz;
 
     # Ilova 20 MB gacha fayl qabul qiladi (nginx standarti 1 MB — busiz yuklash 413 beradi)
     client_max_body_size 26m;
@@ -213,10 +213,10 @@ server {
 **3. Yoqish va HTTPS:**
 
 ```bash
-sudo ln -s /etc/nginx/sites-available/procurament.urtg.uz /etc/nginx/sites-enabled/
+sudo ln -s /etc/nginx/sites-available/procurement.urtg.uz /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 sudo apt-get install -y certbot python3-certbot-nginx
-sudo certbot --nginx -d procurament.urtg.uz --redirect   # 443 va HTTP→HTTPS yo‘naltirishni qo‘shadi, yangilash avtomatik
+sudo certbot --nginx -d procurement.urtg.uz --redirect   # 443 va HTTP→HTTPS yo‘naltirishni qo‘shadi, yangilash avtomatik
 ```
 
 **4. Ilovani ishga tushiring:** `make prod-up`, `make prod-seed`, `make prod-create-admin`.
@@ -226,7 +226,7 @@ sudo certbot --nginx -d procurament.urtg.uz --redirect   # 443 va HTTP→HTTPS y
 
 Login faqat HTTPS orqali ishlaydi, chunki sessiya cookie’lari `Secure`. Shuning uchun avval `certbot --nginx` ni bajaring.
 
-**Tekshirish:** `curl -I https://procurament.urtg.uz` 200 qaytarishi kerak. Saytni brauzerda ochgandan keyin `make prod-logs s=nginx` da sizning haqiqiy IP manzilingiz ko‘rinishi kerak, `172.x.x.x` emas.
+**Tekshirish:** `curl -I https://procurement.urtg.uz` 200 qaytarishi kerak. Saytni brauzerda ochgandan keyin `make prod-logs s=nginx` da sizning haqiqiy IP manzilingiz ko‘rinishi kerak, `172.x.x.x` emas.
 
 ### Birinchi administrator
 

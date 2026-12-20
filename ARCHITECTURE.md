@@ -1,4 +1,4 @@
-# ARCHITECTURE — procurament.urtg.uz
+# ARCHITECTURE — procurement.urtg.uz
 
 ## 1. Umumiy ko‘rinish
 

@@ -1,4 +1,4 @@
-# Production override (procurament.urtg.uz, HTTPS):
+# Production override (procurement.urtg.uz, HTTPS):
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build      (yoki: make prod-up)
 #
 # Talablar (.env): APP_ENV=production, APP_KEY, DB_USERNAME (root emas), kuchli DB_PASSWORD va
@@ -19,8 +19,8 @@ services:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
     environment:
-      SERVER_NAME: ${SERVER_NAME:-procurament.urtg.uz}
-      CERT_DOMAIN: ${CERT_DOMAIN:-procurament.urtg.uz}
+      SERVER_NAME: ${SERVER_NAME:-procurement.urtg.uz}
+      CERT_DOMAIN: ${CERT_DOMAIN:-procurement.urtg.uz}
       NGINX_MODE: ${NGINX_MODE:-https}
     volumes: !override
       - ./docker/nginx/upstreams.conf.template:/etc/nginx/templates-https/upstreams.conf.template:ro

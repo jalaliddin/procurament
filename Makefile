@@ -1,4 +1,4 @@
-# procurament.urtg.uz — foydali buyruqlar
+# procurement.urtg.uz — foydali buyruqlar
 DC      = docker compose
 DEV     = docker compose -f docker-compose.yml -f docker-compose.dev.yml
 PROD    = docker compose -f docker-compose.yml -f docker-compose.prod.yml

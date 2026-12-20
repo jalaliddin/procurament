@@ -1,4 +1,4 @@
-# PROJECT_PLAN — Procurement MVP (procurament.urtg.uz)
+# PROJECT_PLAN — Procurement MVP (procurement.urtg.uz)
 
 **Maqsad:** kundalik foydalanishga tayyor procurement MVP: yillik talabnoma → ombor tekshiruvi → xarid so‘rovi → kelishuv → rahbar tasdig‘i → SSC xarid jarayoni → monitoring.
 
