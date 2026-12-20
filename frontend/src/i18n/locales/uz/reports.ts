@@ -19,7 +19,13 @@ export default {
       overdue: 'Muddati kechikayotgan',
       stock: 'Ombordagi TMB pozitsiyalari',
       stockHint: 'Qiymati: {{value}} · omborlar: {{warehouses}}',
+      total: 'Jami',
+      approvedAmount: 'Tasdiqlangan summa',
+      positions: 'TMB pozitsiyalari',
+      stockValue: 'Ombordagi qiymat',
+      warehouses: 'Omborlar',
     },
+    year: '{{year}}-yil',
     charts: {
       byMonth: 'Oylar kesimida xarid so‘rovlari',
       byMonthHint: 'So‘rov sanasi bo‘yicha; ustun ustiga olib boring — summa ko‘rinadi',

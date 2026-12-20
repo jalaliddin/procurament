@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react';
-import { Anchor, Badge, Group, Paper, Progress, SimpleGrid, Stack, Table, Text, ThemeIcon, Title, UnstyledButton } from '@mantine/core';
+import { useId, useState, type ReactNode } from 'react';
+import { Anchor, Badge, Box, Button, Collapse, Group, Paper, Progress, SimpleGrid, Stack, Table, Text, ThemeIcon, Title, UnstyledButton, type MantineColor } from '@mantine/core';
 import { BarChart } from '@mantine/charts';
+import { useDisclosure } from '@mantine/hooks';
 import {
-  IconAlertTriangle, IconCircleCheck, IconClipboardList, IconClockExclamation, IconClockHour4, IconHourglassHigh,
-  IconPackage, IconProgress, IconScale, IconSend, IconShoppingCart, IconUserCheck, IconCash,
+  IconAlertTriangle, IconBuildingWarehouse, IconCash, IconCircleCheck, IconClipboardList, IconClockExclamation, IconClockHour4,
+  IconFilter, IconHourglassHigh, IconShoppingCart, IconTruckDelivery,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
@@ -16,37 +17,68 @@ import { formatCompact, formatDate, formatInt, formatMoney, MONTHS } from '@/lib
 import type { DashboardData, ReportFilterKey } from '@/types/api';
 import { defaultFilters, ReportFilterBar, toReportParams, type ReportFilterValues } from '@/pages/reports/ReportFilterBar';
 import { FULL_BADGE_STYLES } from '@/components/badgeStyles';
+import classes from './DashboardPage.module.css';
 
 const FILTERS: ReportFilterKey[] = ['year', 'organization', 'department', 'category', 'status'];
+/** Sarlavha yonida faqat yil; qolganlari «Filtr» tugmasi bilan ochiladi. */
+const EXTRA_FILTERS: ReportFilterKey[] = ['organization', 'department', 'category', 'status'];
 
 /** Ma’lumot vizualizatsiyasi palitrasi (kategorik slotlar va status ranglari). */
 const SERIES = { first: '#257de0', second: '#f47230' };
 const STATUS = { good: '#0aac23', warning: '#fbb315', serious: '#f18a59', critical: '#dc3c3d' };
 
-function StatTile({ label, value, hint, icon, to, tone }: {
-  label: string; value: ReactNode; hint?: ReactNode; icon: ReactNode; to?: string; tone?: 'critical';
-}) {
-  const body = (
-    <Paper p="md" h="100%" style={to ? { cursor: 'pointer' } : undefined}>
-      <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
-        <Stack gap={4} style={{ minWidth: 0 }}>
-          <Text size="xs" c="dimmed" tt="uppercase" fw={600} lh={1.3}>{label}</Text>
-          <Text fz={26} fw={700} lh={1.1} c={tone === 'critical' ? 'red.7' : undefined} style={{ fontVariantNumeric: 'tabular-nums' }}>{value}</Text>
-          {hint && <Text size="xs" c="dimmed">{hint}</Text>}
-        </Stack>
-        <ThemeIcon variant="light" color={tone === 'critical' ? 'red' : 'brand'} size={38} radius="md">{icon}</ThemeIcon>
+/** Asosiy summa: to‘q ko‘k karta. */
+function HeroTile({ label, value, hint, year }: { label: string; value: string; hint: string; year: string }) {
+  return (
+    <section aria-label={label} className={classes.hero}>
+      <div style={{ minWidth: 0 }}>
+        <div className={classes.heroLabel}>{label}</div>
+        <div className={classes.heroValue}>{value}</div>
+        <div className={classes.heroHint}>{hint}</div>
+      </div>
+      <div className={classes.heroSide}>
+        <Badge size="lg" radius="sm" className={classes.heroYear} tt="none" fw={600}>{year}</Badge>
+        <IconCash size={64} stroke={1.2} className={classes.heroIcon} aria-hidden />
+      </div>
+    </section>
+  );
+}
+
+/** Bitta bo‘lim (rejalar, so‘rovlar, SSC, ombor) ko‘rsatkichlari. */
+function KpiGroup({ title, icon, color, cols, children }: { title: string; icon: ReactNode; color: MantineColor; cols: number; children: ReactNode }) {
+  const id = useId();
+  return (
+    <Paper component="section" aria-labelledby={id} p="lg" className={classes.group}>
+      <Group gap="sm" mb="md" wrap="nowrap">
+        <ThemeIcon variant="light" color={color} size={34} radius="md">{icon}</ThemeIcon>
+        <Text id={id} fw={600}>{title}</Text>
       </Group>
+      {/* lg–xl oralig‘ida guruh kartalari yonma-yon va tor: ko‘pi bilan 2 ustun */}
+      <SimpleGrid cols={{ base: Math.min(cols, 2), sm: cols, lg: Math.min(cols, 2), xl: cols }} spacing="sm" verticalSpacing="sm">{children}</SimpleGrid>
     </Paper>
   );
-  return to ? <UnstyledButton component={Link} to={to} display="block" h="100%">{body}</UnstyledButton> : body;
+}
+
+function Stat({ label, value, hint, to, tone }: { label: string; value: ReactNode; hint?: ReactNode; to?: string; tone?: 'critical' }) {
+  const body = (
+    <div className={classes.stat} data-tone={tone}>
+      <Text size="xs" c="dimmed" fw={500} lh={1.3}>{label}</Text>
+      <Group gap={6} wrap="nowrap">
+        {tone === 'critical' && <IconAlertTriangle size={18} color="var(--mantine-color-red-7)" aria-hidden />}
+        <span className={classes.statValue}>{value}</span>
+      </Group>
+      {hint && <Text size="xs" c="dimmed" lh={1.3}>{hint}</Text>}
+    </div>
+  );
+  return to ? <UnstyledButton component={Link} to={to} className={classes.statLink}>{body}</UnstyledButton> : body;
 }
 
 function ChartCard({ title, description, children, empty }: { title: string; description?: string; children: ReactNode; empty?: boolean }) {
   const { t } = useTranslation();
   return (
-    <Paper p="md">
-      <Title order={5}>{title}</Title>
-      {description && <Text size="xs" c="dimmed" mb="sm">{description}</Text>}
+    <Paper p="lg">
+      <Title order={5} fw={600}>{title}</Title>
+      {description && <Text size="xs" c="dimmed" mt={2} mb="md">{description}</Text>}
       {empty ? <Text c="dimmed" size="sm" ta="center" py={60}>{t('common.noData')}</Text> : children}
     </Paper>
   );
@@ -69,7 +101,9 @@ export function DashboardPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const [filters, setFilters] = useState<ReportFilterValues>(defaultFilters);
+  const [filtersOpen, { toggle: toggleFilters }] = useDisclosure(false);
   const params = toReportParams(filters, FILTERS);
+  const activeFilters = Object.keys(toReportParams(filters, EXTRA_FILTERS)).length;
 
   const query = useQuery({
     queryKey: ['dashboard', params],
@@ -78,13 +112,32 @@ export function DashboardPage() {
   });
 
   const header = (
-    <PageHeader title={t('home.welcome', { name: user?.name })} description={t('dashboard.description')} />
+    <>
+      {/* Tor ekranda yil va filtr sarlavha ostiga tushadi */}
+      <Group justify="space-between" align="flex-start" wrap="wrap" gap={0} style={{ columnGap: 'var(--mantine-spacing-md)' }}>
+        <Box style={{ flex: '1 1 300px', minWidth: 0 }}>
+          <PageHeader title={t('home.welcome', { name: user?.name })} description={t('dashboard.description')} />
+        </Box>
+        <Group gap="xs" align="flex-end" wrap="wrap" mb="lg">
+          <ReportFilterBar value={filters} onChange={setFilters} fields={['year']} />
+          <Button variant={filtersOpen || activeFilters ? 'light' : 'default'} leftSection={<IconFilter size={16} />} onClick={toggleFilters} style={{ flexShrink: 0 }}
+            aria-expanded={filtersOpen} rightSection={activeFilters ? <Badge size="xs" circle>{activeFilters}</Badge> : undefined}>
+            {t('common.filter')}
+          </Button>
+        </Group>
+      </Group>
+      <Collapse expanded={filtersOpen}>
+        <Paper p="sm" mb="lg">
+          <ReportFilterBar value={filters} onChange={setFilters} fields={EXTRA_FILTERS} />
+        </Paper>
+      </Collapse>
+    </>
   );
 
   if (query.isLoading) return <>{header}<PageLoader /></>;
   if (query.isError || !query.data) return <>{header}<ErrorState onRetry={() => void query.refetch()} /></>;
 
-  const { kpi, charts, sections } = query.data;
+  const { kpi, charts, sections, year } = query.data;
   const months = (charts.requests_by_month ?? []).map((m) => ({ name: MONTHS[m.month - 1].slice(0, 3), count: m.count, amount: m.amount }));
   const statuses = (charts.requests_by_status ?? []).map((s) => ({ name: s.label, count: s.count }));
   const orgs = (charts.amount_by_organization ?? []).map((o) => ({
@@ -95,48 +148,60 @@ export function DashboardPage() {
     ...(sections.requests ? [{ name: 'request', label: t('dashboard.requestAmount'), color: SERIES.second }] : []),
   ];
 
+  // Hero: rejalar bo‘lsa talab qilingan summa, aks holda so‘rovlar summasi
+  const hero = sections.plans
+    ? { label: t('dashboard.kpi.plansAmount'), amount: kpi.plans_amount }
+    : sections.requests ? { label: t('dashboard.requestAmount'), amount: kpi.requests_amount } : null;
+  const overdue = kpi.assignments_overdue ?? 0;
+
   return (
     <>
       {header}
-      <Paper p="sm" mb="lg">
-        <ReportFilterBar value={filters} onChange={setFilters} fields={FILTERS} />
-      </Paper>
 
-      <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="md" mb="lg" style={{ opacity: query.isFetching ? 0.7 : 1 }}>
-        {sections.plans && (
-          <>
-            <StatTile label={t('dashboard.kpi.plans')} value={formatInt(kpi.plans_count)} icon={<IconClipboardList size={20} />} to="/annual-plans"
-              hint={t('dashboard.kpi.approvedHint', { amount: formatMoney(kpi.plans_approved_amount) })} />
-            <StatTile label={t('dashboard.kpi.plansAmount')} value={formatCompact(kpi.plans_amount)} hint={formatMoney(kpi.plans_amount)} icon={<IconCash size={20} />} />
-          </>
+      <div style={{ opacity: query.isFetching ? 0.7 : 1 }}>
+        {hero && (
+          <HeroTile label={hero.label} value={formatCompact(hero.amount)} hint={formatMoney(hero.amount)}
+            year={year ? t('dashboard.year', { year }) : t('reports.allYears')} />
         )}
-        {sections.requests && (
-          <>
-            <StatTile label={t('dashboard.kpi.requests')} value={formatInt(kpi.requests_total)} hint={formatMoney(kpi.requests_amount)} icon={<IconShoppingCart size={20} />} to="/purchase-requests" />
-            <StatTile label={t('dashboard.kpi.inApproval')} value={formatInt(kpi.requests_in_approval)} hint={t('dashboard.kpi.inApprovalHint')} icon={<IconScale size={20} />} to="/purchase-requests" />
-            <StatTile label={t('dashboard.kpi.awaitingEdoLetter')} value={formatInt(kpi.requests_awaiting_edo_letter)} icon={<IconUserCheck size={20} />} to="/purchase-requests?status=procurement_agreed" />
-          </>
-        )}
-        {sections.procurement && (
-          <>
-            <StatTile label={t('dashboard.kpi.sentToSsc')} value={formatInt(kpi.assignments_sent)} hint={t('dashboard.kpi.newHint', { count: kpi.assignments_new ?? 0 })} icon={<IconSend size={20} />} to="/procurement" />
-            <StatTile label={t('dashboard.kpi.inProgress')} value={formatInt(kpi.assignments_in_progress)} icon={<IconProgress size={20} />} to="/procurement" />
-            <StatTile label={t('dashboard.kpi.completed')} value={formatInt(kpi.assignments_completed)} icon={<IconCircleCheck size={20} />} to="/procurement" />
-            <StatTile label={t('dashboard.kpi.overdue')} value={formatInt(kpi.assignments_overdue)} icon={<IconAlertTriangle size={20} />} to="/procurement"
-              tone={(kpi.assignments_overdue ?? 0) > 0 ? 'critical' : undefined} />
-          </>
-        )}
-        {sections.stock && (
-          <StatTile label={t('dashboard.kpi.stock')} value={formatInt(kpi.stock_positions)} icon={<IconPackage size={20} />} to="/stock"
-            hint={t('dashboard.kpi.stockHint', { value: formatMoney(kpi.stock_value), warehouses: kpi.stock_warehouses ?? 0 })} />
-        )}
-      </SimpleGrid>
+
+        <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md" mb="lg">
+          {sections.plans && (
+            <KpiGroup title={t('nav.annualPlans')} icon={<IconClipboardList size={20} />} color="brand" cols={2}>
+              <Stat label={t('dashboard.kpi.total')} value={formatInt(kpi.plans_count)} to="/annual-plans" />
+              <Stat label={t('dashboard.kpi.approvedAmount')} value={formatCompact(kpi.plans_approved_amount)} hint={formatMoney(kpi.plans_approved_amount)} />
+            </KpiGroup>
+          )}
+          {sections.requests && (
+            <KpiGroup title={t('nav.purchaseRequests')} icon={<IconShoppingCart size={20} />} color="indigo" cols={3}>
+              <Stat label={t('dashboard.kpi.total')} value={formatInt(kpi.requests_total)} to="/purchase-requests"
+                hint={sections.plans ? formatMoney(kpi.requests_amount) : undefined} />
+              <Stat label={t('dashboard.kpi.inApproval')} value={formatInt(kpi.requests_in_approval)} hint={t('dashboard.kpi.inApprovalHint')} to="/purchase-requests" />
+              <Stat label={t('dashboard.kpi.awaitingEdoLetter')} value={formatInt(kpi.requests_awaiting_edo_letter)} to="/purchase-requests?status=procurement_agreed" />
+            </KpiGroup>
+          )}
+          {sections.procurement && (
+            <KpiGroup title={t('nav.procurement')} icon={<IconTruckDelivery size={20} />} color="teal" cols={4}>
+              <Stat label={t('dashboard.kpi.sentToSsc')} value={formatInt(kpi.assignments_sent)} hint={t('dashboard.kpi.newHint', { count: kpi.assignments_new ?? 0 })} to="/procurement" />
+              <Stat label={t('dashboard.kpi.inProgress')} value={formatInt(kpi.assignments_in_progress)} to="/procurement" />
+              <Stat label={t('dashboard.kpi.completed')} value={formatInt(kpi.assignments_completed)} to="/procurement" />
+              <Stat label={t('dashboard.kpi.overdue')} value={formatInt(overdue)} to="/procurement" tone={overdue > 0 ? 'critical' : undefined} />
+            </KpiGroup>
+          )}
+          {sections.stock && (
+            <KpiGroup title={t('nav.warehouse')} icon={<IconBuildingWarehouse size={20} />} color="orange" cols={3}>
+              <Stat label={t('dashboard.kpi.positions')} value={formatInt(kpi.stock_positions)} to="/stock" />
+              <Stat label={t('dashboard.kpi.stockValue')} value={formatCompact(kpi.stock_value)} hint={formatMoney(kpi.stock_value)} to="/stock" />
+              <Stat label={t('dashboard.kpi.warehouses')} value={formatInt(kpi.stock_warehouses)} to="/warehouses" />
+            </KpiGroup>
+          )}
+        </SimpleGrid>
+      </div>
 
       <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
         {sections.requests && (
           <ChartCard title={t('dashboard.charts.byMonth')} description={t('dashboard.charts.byMonthHint')} empty={!months.some((m) => m.count > 0)}>
             <BarChart h={260} data={months} dataKey="name" series={[{ name: 'count', label: t('dashboard.requestsCount'), color: SERIES.first }]}
-              barProps={{ radius: [4, 4, 0, 0] }} maxBarWidth={28} gridAxis="y" tickLine="none" yAxisProps={{ allowDecimals: false, width: 36 }}
+              barProps={{ radius: [4, 4, 0, 0] }} maxBarWidth={28} gridAxis="x" tickLine="none" yAxisProps={{ allowDecimals: false, width: 36 }}
               tooltipProps={{ content: ({ payload }) => <MonthTooltip payload={payload as never} /> }} />
           </ChartCard>
         )}
@@ -144,7 +209,7 @@ export function DashboardPage() {
           <ChartCard title={t('dashboard.charts.byStatus')} description={t('dashboard.charts.byStatusHint')} empty={!statuses.length}>
             <BarChart h={Math.max(160, statuses.length * 34 + 40)} data={statuses} dataKey="name" orientation="vertical"
               series={[{ name: 'count', label: t('dashboard.requestsCount'), color: SERIES.first }]}
-              barProps={{ radius: [0, 4, 4, 0] }} maxBarWidth={22} gridAxis="x" tickLine="none" withBarValueLabel
+              barProps={{ radius: [0, 4, 4, 0] }} maxBarWidth={22} gridAxis="y" tickLine="none" withBarValueLabel
               xAxisProps={{ allowDecimals: false }} yAxisProps={{ width: 190 }} />
           </ChartCard>
         )}
@@ -152,7 +217,7 @@ export function DashboardPage() {
           <ChartCard title={t('dashboard.charts.byOrganization')} description={t('dashboard.charts.byOrganizationHint')} empty={!orgs.length}>
             <BarChart h={Math.max(180, orgs.length * 56 + 60)} data={orgs} dataKey="name" orientation="vertical" series={orgSeries}
               withLegend={orgSeries.length > 1} legendProps={{ verticalAlign: 'top', height: 36 }}
-              barProps={{ radius: [0, 4, 4, 0] }} maxBarWidth={16} gridAxis="x" tickLine="none"
+              barProps={{ radius: [0, 4, 4, 0] }} maxBarWidth={16} gridAxis="y" tickLine="none"
               valueFormatter={(v) => formatMoney(v)} xAxisProps={{ tickFormatter: (v: number) => formatCompact(v) }} yAxisProps={{ width: 170 }} />
           </ChartCard>
         )}

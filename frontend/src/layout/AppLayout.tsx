@@ -7,6 +7,9 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/auth/AuthProvider';
 import { api } from '@/api/client';
 import { navigation, enabledRoutes, type NavItem } from './navigation';
+import classes from './AppLayout.module.css';
+
+const linkClassNames = { root: classes.link, label: classes.linkLabel, children: classes.children, chevron: classes.chevron };
 
 function isActive(pathname: string, to: string) {
   return to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(to + '/');
@@ -39,7 +42,8 @@ export function AppLayout() {
           label={t(item.key)}
           leftSection={<Icon size={18} stroke={1.6} />}
           defaultOpened={children.some((c) => isActive(location.pathname, c.to))}
-          childrenOffset={14}
+          childrenOffset={0}
+          classNames={linkClassNames}
         >
           {children.map(renderItem)}
         </NavLink>
@@ -56,7 +60,8 @@ export function AppLayout() {
         leftSection={<Icon size={18} stroke={1.6} />}
         active={isActive(location.pathname, item.to) && !(item.to === '/stock' && location.pathname !== '/stock')}
         onClick={close}
-        rightSection={badge ? <Badge size="sm" circle>{badge}</Badge> : undefined}
+        classNames={linkClassNames}
+        rightSection={badge ? <Badge size="sm" circle className={classes.badge}>{badge}</Badge> : undefined}
       />
     );
   };
@@ -68,24 +73,20 @@ export function AppLayout() {
 
   return (
     <AppShell
-      header={{ height: 56 }}
+      layout="alt"
+      header={{ height: 60 }}
       navbar={{ width: 264, breakpoint: 'md', collapsed: { mobile: !opened } }}
       padding={{ base: 'sm', sm: 'lg' }}
     >
-      <AppShell.Header>
+      <AppShell.Header className={classes.header}>
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
-          <Group gap="sm" wrap="nowrap">
+          <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
             <Burger opened={opened} onClick={toggle} hiddenFrom="md" size="sm" aria-label="Menyu" />
-            <UnstyledButton component={Link} to="/">
-              <Group gap={8} wrap="nowrap">
-                <img src="/favicon.svg" width={28} height={28} alt="" />
-                <Text fw={700} size="lg" visibleFrom="xs">
-                  {t('app.name')}
-                </Text>
-              </Group>
+            <UnstyledButton component={Link} to="/" hiddenFrom="md" aria-label={t('app.name')}>
+              <img src="/favicon.svg" width={28} height={28} alt="" style={{ display: 'block' }} />
             </UnstyledButton>
             {user?.organization && (
-              <Badge variant="default" size="lg" visibleFrom="sm" fw={500} tt="none">
+              <Badge variant="default" size="lg" visibleFrom="sm" fw={500} tt="none" maw={460}>
                 {user.organization.name}
                 {user.department ? ` · ${user.department.name}` : ''}
               </Badge>
@@ -134,12 +135,24 @@ export function AppLayout() {
           </Group>
         </Group>
       </AppShell.Header>
-      <AppShell.Navbar p="xs">
-        <AppShell.Section grow component={ScrollArea}>
+      <AppShell.Navbar className={classes.navbar}>
+        <AppShell.Section className={classes.brand}>
+          <Group justify="space-between" wrap="nowrap" gap="xs">
+            <UnstyledButton component={Link} to="/" onClick={close} className={classes.brandLink}>
+              <img src="/favicon.svg" width={32} height={32} alt="" />
+              <div style={{ minWidth: 0 }}>
+                <div className={classes.brandName}>{t('app.name')}</div>
+                <div className={classes.brandSub}>{t('app.fullName')}</div>
+              </div>
+            </UnstyledButton>
+            <Burger opened={opened} onClick={close} hiddenFrom="md" size="sm" color="white" aria-label="Menyuni yopish" />
+          </Group>
+        </AppShell.Section>
+        <AppShell.Section grow component={ScrollArea} className={classes.menu}>
           {navigation.map(renderItem)}
         </AppShell.Section>
       </AppShell.Navbar>
-      <AppShell.Main bg="gray.0">
+      <AppShell.Main className={classes.main}>
         {navigationState === 'loading' && (
           <Progress value={100} animated size={3} radius={0} pos="fixed" top={0} left={0} right={0} style={{ zIndex: 1000 }} aria-label={t('common.loading')} />
         )}
