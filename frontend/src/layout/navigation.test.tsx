@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { mockApi } from '@/test/api-mock';
 import { emptyPage, makeUser, renderApp } from '@/test/render';
 
@@ -71,8 +71,15 @@ describe('Rolga qarab navigatsiya', () => {
     withUser(STAFF);
     renderApp('/notifications');
     const menu = await sidebar();
-    // jsdom kengligi 1024px (desktop): tugma CSS bilan yashirin, shuning uchun rol emas, label bo‘yicha qidiriladi
-    expect(await menu.findByLabelText('Menyuni yopish')).toBeInTheDocument();
+    // jsdom kengligi 1024px (desktop): burger’lar yashirin, shuning uchun label bo‘yicha olinadi va fireEvent bilan bosiladi
+    const closeButton = await menu.findByLabelText('Menyuni yopish');
+    const isOpen = () => closeButton.querySelector('[data-opened]') !== null;
+    expect(isOpen()).toBe(false);
+
+    fireEvent.click(screen.getByLabelText('Menyu'));
+    await waitFor(() => expect(isOpen()).toBe(true));
+    fireEvent.click(closeButton);
+    await waitFor(() => expect(isOpen()).toBe(false));
   });
 
   it('tizimga kirmagan foydalanuvchi login sahifasiga yo‘naltiriladi', async () => {

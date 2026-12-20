@@ -53,7 +53,8 @@ function KpiGroup({ title, icon, color, cols, children }: { title: string; icon:
         <ThemeIcon variant="light" color={color} size={34} radius="md">{icon}</ThemeIcon>
         <Text id={id} fw={600}>{title}</Text>
       </Group>
-      <SimpleGrid cols={{ base: Math.min(cols, 2), sm: cols }} spacing="sm" verticalSpacing="sm">{children}</SimpleGrid>
+      {/* lg–xl oralig‘ida guruh kartalari yonma-yon va tor: ko‘pi bilan 2 ustun */}
+      <SimpleGrid cols={{ base: Math.min(cols, 2), sm: cols, lg: Math.min(cols, 2), xl: cols }} spacing="sm" verticalSpacing="sm">{children}</SimpleGrid>
     </Paper>
   );
 }
@@ -117,9 +118,9 @@ export function DashboardPage() {
         <Box style={{ flex: '1 1 300px', minWidth: 0 }}>
           <PageHeader title={t('home.welcome', { name: user?.name })} description={t('dashboard.description')} />
         </Box>
-        <Group gap="xs" align="flex-end" wrap="nowrap" mb="lg">
+        <Group gap="xs" align="flex-end" wrap="wrap" mb="lg">
           <ReportFilterBar value={filters} onChange={setFilters} fields={['year']} />
-          <Button variant={filtersOpen || activeFilters ? 'light' : 'default'} leftSection={<IconFilter size={16} />} onClick={toggleFilters}
+          <Button variant={filtersOpen || activeFilters ? 'light' : 'default'} leftSection={<IconFilter size={16} />} onClick={toggleFilters} style={{ flexShrink: 0 }}
             aria-expanded={filtersOpen} rightSection={activeFilters ? <Badge size="xs" circle>{activeFilters}</Badge> : undefined}>
             {t('common.filter')}
           </Button>

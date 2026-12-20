@@ -52,14 +52,21 @@
   transition: background-color 120ms ease, color 120ms ease;
 }
 
-.link:hover {
+/* Faol bandning foni va rangi Mantine’ning --nl-* o‘zgaruvchilaridan; bu qoidalar uni bosib ketmasin */
+.link:not([data-active]):hover {
   background-color: rgba(255, 255, 255, 0.07);
   color: #fff;
 }
 
 .link[data-active] {
+  color: #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   font-weight: 600;
+}
+
+/* Fokus halqasi to‘q fonda ko‘rinsin (brand-6 #13294b ustida 3:1 dan past) */
+.navbar :focus-visible {
+  outline-color: #fff;
 }
 
 .linkLabel {

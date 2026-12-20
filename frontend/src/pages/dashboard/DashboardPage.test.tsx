@@ -60,7 +60,10 @@ describe('Dashboard', () => {
   it('bo‘limsiz rol uchun sahifa bo‘sh guruhlarsiz ochiladi', async () => {
     showDashboard(NONE);
 
-    expect(await screen.findByRole('heading', { name: 'Xush kelibsiz, Test Foydalanuvchi' })).toBeInTheDocument();
+    // Sarlavha yuklanish paytida ham chiqadi: avval ma’lumot kelib, loader yo‘qolishini kutamiz
+    await waitFor(() => expect(document.querySelector('.mantine-Loader-root')).toBeNull());
+    expect(screen.getByRole('heading', { name: 'Xush kelibsiz, Test Foydalanuvchi' })).toBeInTheDocument();
+    expect(screen.getAllByLabelText('Yil', { selector: 'input' })).toHaveLength(1);
     expect(screen.queryAllByRole('region')).toHaveLength(0);
   });
 
