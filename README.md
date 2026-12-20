@@ -242,6 +242,19 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml exec backend \
 
 Qolgan tashkilotlar, bo‘limlar va foydalanuvchilar admin panel orqali kiritiladi.
 
+### Telegram bildirishnomalari
+
+1. BotFather’da bot yarating va `.env` ga yozing: `TELEGRAM_BOT_TOKEN=...`, `TELEGRAM_BOT_USERNAME=...` (`@` siz). Keyin `make prod-up`.
+2. Administrator: Sozlamalar → «Telegram bildirishnomalari yoqilgan» ni yoqadi. Bu sozlama standart holatda o‘chiq.
+3. Har bir foydalanuvchi: «Profil» → «Telegram’ni bog‘lash» → bot havolasini ochib, **Start** ni bosadi (havola 15 daqiqa amal qiladi). Bot «✅ Hisobingiz … bog‘landi» deb javob beradi.
+4. Tekshirish: Sozlamalar → «Test xabar yuborish».
+
+Botga kelgan **Start** xabarini `telegram-poll` servisi qabul qiladi (`make prod-ps` da `Up` bo‘lishi kerak). Shuning uchun:
+- bitta bot tokeni bilan faqat bitta joyda ishlating. Shu token lokal kompyuterda ham ishlab tursa, ikkala servis bir-biriga xalaqit beradi;
+- botda webhook o‘rnatilmagan bo‘lishi kerak. Avval o‘rnatilgan bo‘lsa, o‘chiring: `curl "https://api.telegram.org/bot<TOKEN>/deleteWebhook"`.
+
+Bot javob bermasa: `make prod-logs s=telegram-poll`. Xabarlar kelmasa: `make prod-logs s=queue-worker`.
+
 ### Production boshqaruvi
 
 | Vazifa | Buyruq |

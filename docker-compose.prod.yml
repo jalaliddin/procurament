@@ -60,6 +60,9 @@ services:
   scheduler:
     environment: *prod-env
 
+  telegram-poll:
+    environment: *prod-env
+
   mysql:
     environment:
       # Production’da root faqat ma’muriy ishlar (backup) uchun; ilova alohida foydalanuvchi bilan ulanadi.

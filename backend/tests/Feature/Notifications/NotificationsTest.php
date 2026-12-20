@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\SettingsService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\PurchasingFixtures;
@@ -137,6 +138,24 @@ class NotificationsTest extends TestCase
         $this->assertFalse(TelegramAccount::query()->where('user_id', $this->head->id)->value('is_active'));
 
         $this->actingAs($this->head)->deleteJson('/api/v1/profile/telegram')->assertOk()->assertJsonPath('data.linked', false);
+    }
+
+    /** telegram-poll servisi (docker-compose) shu buyruqni ishlatadi: webhook’siz bog‘lash. */
+    public function test_telegram_poll_links_account_from_bot_update(): void
+    {
+        $code = $this->actingAs($this->head)->postJson('/api/v1/profile/telegram/link')->assertOk()->json('data.code');
+        $this->telegramResponse = [['ok' => true, 'result' => [['update_id' => 41, 'message' => [
+            'text' => '/start '.$code, 'chat' => ['id' => 777002, 'type' => 'private'], 'from' => ['id' => 777002, 'username' => 'boshliq'],
+        ]]]], 200];
+
+        $this->artisan('telegram:poll', ['--once' => true])->assertSuccessful();
+
+        $account = TelegramAccount::query()->where('user_id', $this->head->id)->firstOrFail();
+        $this->assertTrue($account->isLinked());
+        $this->assertSame('777002', $account->chat_id);
+        $this->assertSame(42, Cache::get('telegram:update_offset'), 'Qayta ishlangan yangilanish qayta olinmaydi');
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/sendMessage')
+            && $r['chat_id'] === '777002' && str_contains($r['text'], 'bog‘landi'));
     }
 
     public function test_telegram_disabled_sends_nothing(): void

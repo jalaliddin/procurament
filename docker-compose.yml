@@ -68,6 +68,25 @@ services:
     healthcheck:
       disable: true
 
+  # Telegram bot: foydalanuvchi profil sahifasidagi havola orqali botga yuborgan /start <kod> xabarini
+  # qabul qilib, hisobini bog‘laydi (long polling). TELEGRAM_BOT_TOKEN bo‘lmasa hech narsa qilmay turadi.
+  # Bitta bot tokeni bilan faqat bitta joyda ishlashi mumkin, botda webhook o‘rnatilmagan bo‘lishi kerak.
+  telegram-poll:
+    <<: *backend
+    init: true
+    command:
+      - sh
+      - -c
+      - |
+        if [ -n "$${TELEGRAM_BOT_TOKEN:-}" ]; then exec php artisan telegram:poll; fi
+        echo "TELEGRAM_BOT_TOKEN berilmagan: Telegram bog‘lash o‘chiq"
+        exec sleep infinity
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+
   frontend:
     build:
       context: ./frontend
