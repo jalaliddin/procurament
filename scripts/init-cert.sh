@@ -5,6 +5,9 @@ source "$(dirname "$0")/lib.sh"
 export COMPOSE="${COMPOSE:-docker compose -f docker-compose.yml -f docker-compose.prod.yml}"
 read -r -a COMPOSE_CMD <<< "$COMPOSE"
 
+MODE="${NGINX_MODE:-$(env_get NGINX_MODE)}"
+[ "${MODE:-https}" != "proxy" ] || die "NGINX_MODE=proxy: sertifikatni serverdagi nginx boshqaradi (masalan: sudo certbot --nginx -d <domen>). README: «Serverda o‘z nginx’ingiz bo‘lsa»."
+
 DOMAIN="${CERT_DOMAIN:-$(env_get CERT_DOMAIN)}"; DOMAIN="${DOMAIN:-procurament.urtg.uz}"
 EMAIL="${CERTBOT_EMAIL:-$(env_get CERTBOT_EMAIL)}"
 CERT_DIR="${CERTBOT_DIR:-$(env_get CERTBOT_DIR)}"; CERT_DIR="${CERT_DIR:-./docker/certbot}"

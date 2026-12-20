@@ -4,6 +4,9 @@
 # Talablar (.env): APP_ENV=production, APP_KEY, DB_USERNAME (root emas), kuchli DB_PASSWORD va
 # MYSQL_ROOT_PASSWORD, APP_URL=https://..., CERTBOT_EMAIL. Namuna: .env.production.example
 # Birinchi o‘rnatishda sertifikat: make prod-cert (domen DNS’i serverga yo‘naltirilgan bo‘lishi shart).
+#
+# Serverda o‘z nginx’ingiz bo‘lsa (HTTPS o‘sha yerda): .env da NGINX_MODE=proxy, HTTP_PORT=127.0.0.1:8073,
+# HTTPS_PORT=127.0.0.1:8443 (443 band bo‘lmasligi uchun) — README, «Serverda o‘z nginx’ingiz bo‘lsa».
 
 x-prod-env: &prod-env
   APP_ENV: production
@@ -18,11 +21,14 @@ services:
     environment:
       SERVER_NAME: ${SERVER_NAME:-procurament.urtg.uz}
       CERT_DOMAIN: ${CERT_DOMAIN:-procurament.urtg.uz}
+      NGINX_MODE: ${NGINX_MODE:-https}
     volumes: !override
       - ./docker/nginx/upstreams.conf.template:/etc/nginx/templates-https/upstreams.conf.template:ro
       - ./docker/nginx/prod/https.conf.template:/etc/nginx/templates-https/default.conf.template:ro
       - ./docker/nginx/upstreams.conf.template:/etc/nginx/templates-bootstrap/upstreams.conf.template:ro
       - ./docker/nginx/prod/bootstrap.conf.template:/etc/nginx/templates-bootstrap/default.conf.template:ro
+      - ./docker/nginx/upstreams.conf.template:/etc/nginx/templates-proxy/upstreams.conf.template:ro
+      - ./docker/nginx/prod/proxy.conf.template:/etc/nginx/templates-proxy/default.conf.template:ro
       - ./docker/nginx/snippets:/etc/nginx/snippets:ro
       - ./docker/nginx/prod/10-select-config.envsh:/docker-entrypoint.d/10-select-config.envsh:ro
       - ./docker/nginx/prod/40-reload-certs.sh:/docker-entrypoint.d/40-reload-certs.sh:ro

@@ -1,0 +1,54 @@
+# Production, serverda o‘z reverse proxy’ingiz bor (masalan, host’dagi nginx): HTTPS o‘sha yerda,
+# bu konteyner faqat HTTP’ni lokal portda qabul qiladi.  .env:  NGINX_MODE=proxy, HTTP_PORT=127.0.0.1:8073
+# Tashqi nginx namunasi: README.md, «Serverda o‘z nginx’ingiz bo‘lsa».
+#
+# Mijozning haqiqiy IP’si (X-Real-IP) va protokoli (X-Forwarded-Proto / X-Forwarded-Port) faqat
+# ishonchli manzildan — lokal yoki Docker tarmog‘idan — kelgan so‘rovda qabul qilinadi.
+
+geo $realip_remote_addr $procurament_trusted_proxy {
+    default         0;
+    127.0.0.0/8     1;
+    10.0.0.0/8      1;
+    172.16.0.0/12   1;
+    192.168.0.0/16  1;
+}
+
+map "$procurament_trusted_proxy:$http_x_forwarded_proto" $procurament_proto {
+    default   $scheme;
+    "1:https" https;
+    "1:http"  http;
+}
+
+# Port: proxy X-Forwarded-Port yuborsa — o‘sha, aks holda protokol bo‘yicha standart port (443 / 80)
+map "$procurament_trusted_proxy:$http_x_forwarded_port" $procurament_header_port {
+    default "";
+    "~^1:(?<procurament_hdr_port>[0-9]{1,5})$" $procurament_hdr_port;
+}
+map "$procurament_header_port:$procurament_proto" $procurament_port {
+    "~^(?<procurament_known_port>[0-9]+):" $procurament_known_port;
+    "~:https$" 443;
+    default    80;
+}
+
+# HSTS faqat mijoz HTTPS orqali kelganda
+map $procurament_proto $procurament_hsts {
+    https   "max-age=31536000";
+    default "";
+}
+
+server {
+    listen 80 default_server;
+    server_name ${SERVER_NAME};
+
+    set_real_ip_from 127.0.0.0/8;
+    set_real_ip_from 10.0.0.0/8;
+    set_real_ip_from 172.16.0.0/12;
+    set_real_ip_from 192.168.0.0/16;
+    real_ip_header X-Real-IP;
+
+    set $fwd_proto $procurament_proto;
+    set $fwd_port  $procurament_port;
+    add_header Strict-Transport-Security $procurament_hsts always;
+
+    include /etc/nginx/snippets/app.conf;
+}

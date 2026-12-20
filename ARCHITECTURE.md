@@ -104,6 +104,7 @@ frontend/src/
 ```
 * `docker-compose.prod.yml` asosiy compose ustiga qo‘shiladi: 80/443 portlar, `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, MySQL ilova foydalanuvchisi, test bazasi yaratilmaydi.
 * nginx sertifikat yo‘q bo‘lsa «bootstrap» konfiguratsiyasida ishlaydi (faqat ACME + health, qolgani 503) — `docker/nginx/prod/10-select-config.envsh` start’da tanlaydi.
+* `NGINX_MODE=proxy` — serverda tashqi nginx bo‘lsa: TLS o‘sha yerda, konteyner faqat `127.0.0.1:<port>` da HTTP (`docker/nginx/prod/proxy.conf.template`). Mijoz IP’si `X-Real-IP` dan (realip moduli), protokol/port `X-Forwarded-Proto/Port` dan — faqat lokal/Docker tarmog‘idan kelgan so‘rovda; HSTS’ni ilova o‘zi qo‘shadi. Noto‘g‘ri `NGINX_MODE` qiymatida nginx ishga tushmaydi.
 * Zaxira: `scripts/backup.sh` (`mysqldump --single-transaction` + `storage/app` tar, 0600, 14 kun rotatsiya), tiklash `scripts/restore.sh` (maintenance rejimi, worker’lar to‘xtatiladi), yangilash `scripts/update.sh`. Buyruqlar — [README.md](README.md).
 
 ## 5. Kengaytirish nuqtalari (AI va integratsiyalar — keyingi bosqich)

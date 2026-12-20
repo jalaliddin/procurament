@@ -3,5 +3,8 @@ server {
     listen 80 default_server;
     server_name ${SERVER_NAME};
 
+    set $fwd_proto $scheme;
+    set $fwd_port  $server_port;
+
     include /etc/nginx/snippets/app.conf;
 }

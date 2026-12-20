@@ -165,6 +165,68 @@ Backend konteyneri ishga tushganda xavfsizlik tekshiruvidan o‘tadi. Agar `APP_
   make prod-cert
   ```
 - `certbot` servisi sertifikatni har 12 soatda yangilashga urinadi, nginx esa uni har 12 soatda qayta o‘qiydi.
+- Serverda boshqa nginx allaqachon 80/443 portlarni egallagan bo‘lsa, quyidagi bo‘limga qarang.
+
+### Serverda o‘z nginx’ingiz bo‘lsa (masalan, 8073-port)
+
+Agar VPS’da boshqa saytlar uchun nginx allaqachon ishlayotgan bo‘lsa, 80 va 443 portlar band bo‘ladi. Bu holda HTTPS’ni o‘sha nginx boshqaradi. Ilova konteyneri esa faqat lokal portda oddiy HTTP’ni qabul qiladi (`NGINX_MODE=proxy`).
+
+**1. `.env` ga qo‘shing:**
+
+```dotenv
+NGINX_MODE=proxy
+HTTP_PORT=127.0.0.1:8073
+# Bu rejimda ishlatilmaydi, faqat 443 band bo‘lmasligi uchun (8443 band bo‘lsa — istalgan bo‘sh port)
+HTTPS_PORT=127.0.0.1:8443
+```
+
+`127.0.0.1` majburiy: ilova internetdan to‘g‘ridan-to‘g‘ri, HTTPS’siz ochilmasligi kerak. `APP_URL=https://procurament.urtg.uz` o‘zgarmaydi.
+
+**2. Serverdagi nginx sozlamasi:** `/etc/nginx/sites-available/procurament.urtg.uz`
+
+```nginx
+server {
+    listen 80;
+    server_name procurament.urtg.uz;
+
+    # Ilova 20 MB gacha fayl qabul qiladi (nginx standarti 1 MB — busiz yuklash 413 beradi)
+    client_max_body_size 26m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8073;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Port  $server_port;
+        proxy_read_timeout 130s;
+        proxy_send_timeout 130s;
+    }
+}
+```
+
+`Host`, `X-Real-IP` va `X-Forwarded-Proto` qatorlari majburiy:
+- `Host` bo‘lmasa, ilova so‘rovni 400 bilan rad etadi;
+- `X-Real-IP` bo‘lmasa, barcha foydalanuvchilar bitta IP’dan kelgandek ko‘rinadi: audit noto‘g‘ri yoziladi va login limiti hammaga birdan qo‘llanadi.
+
+**3. Yoqish va HTTPS:**
+
+```bash
+sudo ln -s /etc/nginx/sites-available/procurament.urtg.uz /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo apt-get install -y certbot python3-certbot-nginx
+sudo certbot --nginx -d procurament.urtg.uz --redirect   # 443 va HTTP→HTTPS yo‘naltirishni qo‘shadi, yangilash avtomatik
+```
+
+**4. Ilovani ishga tushiring:** `make prod-up`, `make prod-seed`, `make prod-create-admin`.
+- `make prod-cert` bu rejimda kerak emas va ishlamaydi.
+- Ilova konteynerdagi `certbot` servisi ham hech narsa qilmaydi.
+- HSTS sarlavhasini ilova o‘zi qo‘shadi, uni serverdagi nginx’ga qo‘shish shart emas.
+
+Login faqat HTTPS orqali ishlaydi, chunki sessiya cookie’lari `Secure`. Shuning uchun avval `certbot --nginx` ni bajaring.
+
+**Tekshirish:** `curl -I https://procurament.urtg.uz` 200 qaytarishi kerak. Saytni brauzerda ochgandan keyin `make prod-logs s=nginx` da sizning haqiqiy IP manzilingiz ko‘rinishi kerak, `172.x.x.x` emas.
 
 ### Birinchi administrator
 

@@ -1,11 +1,26 @@
 #!/bin/sh
 # nginx docker-entrypoint tomonidan source qilinadi (*.envsh): qaysi shablon papkasi render qilinishini tanlaydi.
-# Sertifikat bor — HTTPS; yo‘q — vaqtinchalik ACME rejimi (make prod-cert sertifikat olib, nginx'ni qayta ishga tushiradi).
-: "${CERT_DOMAIN:?CERT_DOMAIN berilmagan}"
-if [ -s "/etc/letsencrypt/live/${CERT_DOMAIN}/fullchain.pem" ] && [ -s "/etc/letsencrypt/live/${CERT_DOMAIN}/privkey.pem" ]; then
-    export NGINX_ENVSUBST_TEMPLATE_DIR=/etc/nginx/templates-https
-    echo "procurament: HTTPS rejimi (${CERT_DOMAIN})"
-else
-    export NGINX_ENVSUBST_TEMPLATE_DIR=/etc/nginx/templates-bootstrap
-    echo "procurament: ${CERT_DOMAIN} sertifikati topilmadi — vaqtinchalik ACME rejimi. 'make prod-cert' ni bajaring." >&2
-fi
+#   NGINX_MODE=https (standart): sertifikat bor — HTTPS; yo‘q — vaqtinchalik ACME rejimi
+#                                (make prod-cert sertifikat olib, nginx'ni qayta ishga tushiradi).
+#   NGINX_MODE=proxy:            HTTPS’ni serverdagi tashqi nginx boshqaradi, bu konteyner faqat HTTP
+#                                (.env: HTTP_PORT=127.0.0.1:8073). README: «Serverda o‘z nginx’ingiz bo‘lsa».
+case "${NGINX_MODE:-https}" in
+    proxy)
+        export NGINX_ENVSUBST_TEMPLATE_DIR=/etc/nginx/templates-proxy
+        echo "procurament: reverse proxy rejimi — HTTPS tashqi nginx’da, bu konteyner HTTP (80) ni tinglaydi"
+        ;;
+    https)
+        : "${CERT_DOMAIN:?CERT_DOMAIN berilmagan}"
+        if [ -s "/etc/letsencrypt/live/${CERT_DOMAIN}/fullchain.pem" ] && [ -s "/etc/letsencrypt/live/${CERT_DOMAIN}/privkey.pem" ]; then
+            export NGINX_ENVSUBST_TEMPLATE_DIR=/etc/nginx/templates-https
+            echo "procurament: HTTPS rejimi (${CERT_DOMAIN})"
+        else
+            export NGINX_ENVSUBST_TEMPLATE_DIR=/etc/nginx/templates-bootstrap
+            echo "procurament: ${CERT_DOMAIN} sertifikati topilmadi — vaqtinchalik ACME rejimi. 'make prod-cert' ni bajaring." >&2
+        fi
+        ;;
+    *)
+        echo "procurament: NGINX_MODE='${NGINX_MODE}' noto‘g‘ri — 'https' yoki 'proxy' bo‘lishi kerak." >&2
+        exit 1
+        ;;
+esac
