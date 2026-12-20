@@ -89,27 +89,30 @@
 |---|---|---|---|
 | GET | `/purchase-requests` | `filter[status (vergul bilan), organization_id, department_id, requester_id, annual_plan_id, year, exceeds_limit, mine, active, inbox, overdue, date_from, date_to]`, `search`, `sort` | `purchase_requests.view` (doirasi bo‘yicha) yoki `procurement.view` (SSC topshiriqlari) |
 | POST | `/purchase-requests` | `{annual_plan_id, title, justification, needed_by?, items: [{annual_plan_item_id, quantity, unit_price?, specifications?, comment?}]}` → `draft`, raqam `PR-YYYY-NNNNNN` | `purchase_requests.create` |
-| GET | `/purchase-requests/{id}` | so‘rov + bandlar + kelishuvlar + topshiriq; `meta`: `limits`, `letter {id,title,version,download_url}`, `available_actions`, `can {update, delete, reserve, stock_check, attach, comment, exceed_limit}` | policy `view` |
+| GET | `/purchase-requests/{id}` | so‘rov + bandlar + kelishuvlar + topshiriq; `meta`: `limits`, `letter {id,title,version,download_url}` (faqat eski topshiriqlar), `edo_letter {number, date, files[]}` | null, `available_actions`, `can {update, delete, reserve, stock_check, attach, comment, exceed_limit}` | policy `view` |
 | PUT | `/purchase-requests/{id}` | faqat `draft`/`returned`; `annual_plan_id` o‘zgarmaydi; `items` berilsa to‘liq sinxronlanadi (`id` bilan mavjudi yangilanadi) | policy `update` |
 | DELETE | `/purchase-requests/{id}` | faqat hech qachon yuborilmagan `draft`; rezervlar bo‘shatiladi | policy `delete` |
 | POST | `/purchase-requests/check-limits` | `{annual_plan_id, purchase_request_id?, items: [{annual_plan_item_id, quantity, unit_price?}]}` → `{exceeds, items: [...]}` (formadagi jonli tekshiruv, saqlamaydi) | talabnomani ko‘rish huquqi |
 | POST | `/purchase-requests/{id}/items/{item}/stock-check` | barcha faol omborlardagi mavjud qoldiq | `stock.lookup` yoki `stock.reserve` + view |
-| POST | `/purchase-requests/{id}/items/{item}/reserve` | `{warehouse_id, quantity, match_confirmed: true}` → 201; faqat katalogdagi band, `draft`/`returned` | `stock.reserve` + update |
-| POST | `/purchase-requests/{id}/transitions/{action}` | `submit`, `approve`, `return`, `reject`, `send_to_management`, `cancel`; `{comment?, expected_status?, limit_override_reason?}`. Xatolar: 409 `conflict`, 422 `invalid_transition` / `limit_exceeded` (`details.items`) / `empty_request` / `ssc_not_configured` | workflow + policy |
+| GET | `/purchase-requests/{id}/items/{item}/similar-stock?q=` | ombordagi o‘xshash TMBlar: `{data: {query, results[]}}`, qator: `catalog_item_id, code, name, unit, unit_id, warehouse_id, warehouse, available_quantity, score (0–100), same_unit`; chegara 50%, eng ko‘pi 10 ta; `q` bo‘sh bo‘lsa band nomi olinadi | `stock.lookup` yoki `stock.reserve` + view |
+| POST | `/purchase-requests/{id}/items/{item}/reserve` | `{warehouse_id, quantity, match_confirmed: true, catalog_item_id?}` → 201; `catalog_item_id` — tasdiqlangan o‘xshash TMB (bandning o‘zi katalogga bog‘lanmagan bo‘lsa ham); `draft`/`returned`. Xatolar: 422 `not_catalog_item`, `unit_mismatch` (boshqa o‘lchov birligi) | `stock.reserve` + update |
+| POST | `/purchase-requests/{id}/transitions/{action}` | `submit`, `approve`, `return`, `reject`, `cancel`; `{comment?, expected_status?, limit_override_reason?}`. Xatolar: 409 `conflict`, 422 `invalid_transition` / `limit_exceeded` (`details.items`) / `empty_request` / `ssc_not_configured` | workflow + policy |
+| POST | `/purchase-requests/{id}/send-to-ssc` | multipart: `files[]` (1–10 ta, har biri ruxsat etilgan turda va `procurement.attachments.max_kb` dan katta emas, jami ≤ 25 MB), `letter_number` (majburiy, ≤ 100), `letter_date` (majburiy, `Y-m-d`, bugundan keyin emas), `comment?`, `expected_status?`. `procurement_agreed` → `sent_to_ssc`; SSC topshirig‘i yaratiladi (SSCga qaytarilgan bo‘lsa — o‘sha topshiriq qayta ochiladi), fayllar `edo_letter` turida ilova qilinadi. Xatolar: 409 `conflict`, 422 `invalid_transition` / `edo_letter_required` / `ssc_not_configured` | `purchase_requests.send_to_ssc` + o‘z bo‘limi |
 | GET | `/approvals/inbox` | foydalanuvchi navbatidagi so‘rov va talabnomalar (yagona ro‘yxat) | auth |
 | GET | `/nav-counts` | `{inbox, notifications, procurement}` — menyu hisoblagichlari (`procurement` — qabul kutayotgan SSC topshiriqlari) | auth |
 
-`send_to_ssc` amali foydalanuvchi uchun emas: rahbariyat tasdig‘idan so‘ng tizim o‘zi bajaradi (topshiriq xati shu paytda yaratiladi). So‘rov tarixi — `GET /purchase-requests/{id}/timeline` (quyidagi polimorf bo‘limga qarang).
+`send_to_ssc` umumiy `transitions/{action}` orqali bajarilmaydi (fayllar kerak), `return_from_ssc` esa tizim amali: SSC topshiriqni qaytarganda bajariladi. So‘rov tarixi So‘rov tarixi — `GET /purchase-requests/{id}/timeline` (quyidagi polimorf bo‘limga qarang).
 
 ## SSC xarid topshiriqlari
 | Metod | Yo‘l | Tavsif | Ruxsat |
 |---|---|---|---|
 | GET | `/procurement-assignments` | `filter[status (vergul bilan), responsible_id, ssc_organization_id, organization_id, department_id, mine, active, overdue, date_from, date_to]`, `search`, `sort`; har qatorda `stages_total`, `stages_done`, `stages_overdue`, `current_stage`, `delay_days` | `procurement.view` (SSC doirasi yoki so‘rovni ko‘ra oladiganlar) |
-| GET | `/procurement-assignments/{id}` | topshiriq + so‘rov qisqachasi + bosqichlar (`delay_days`, `is_overdue`, hujjat/izoh soni) + `letter` + `can {accept, change_responsible, manage, complete, regenerate_letter, attach, comment, view_request}` | policy `view` |
-| POST | `/procurement-assignments/{id}/accept` | `{responsible_id, comment?}` → bosqichlar shablondan nusxalanadi, so‘rov `accepted_by_ssc`; takroriy — 409 | `procurement.accept` + SSC doirasi |
+| GET | `/procurement-assignments/{id}` | topshiriq + so‘rov qisqachasi + bosqichlar (`delay_days`, `is_overdue`, hujjat/izoh soni) + `letter` + `edo_letter {number, date, files[]}` | null + `letter` (faqat eski topshiriqlar) + `can {accept, return, change_responsible, manage, complete, regenerate_letter, attach, comment, view_request}` | policy `view` |
+| POST | `/procurement-assignments/{id}/accept` | `{responsible_id, letter_verified: true, comment?}` — `letter_verified` («EDO xati so‘rovga mos») majburiy, aks holda 422 → bosqichlar shablondan nusxalanadi, so‘rov `accepted_by_ssc`; takroriy — 409 | `procurement.accept` + SSC doirasi |
+| POST | `/procurement-assignments/{id}/return` | `{comment}` (majburiy, ≤ 2000) — topshiriq `cancelled`, so‘rov `procurement_agreed` ga qaytadi; topshiriq `new` holatida bo‘lmasa — 409 | `procurement.accept` + SSC doirasi |
 | PUT | `/procurement-assignments/{id}/responsible` | `{responsible_id, comment?}` — yakunlanmagan bosqichlar ham yangi mas’ulga o‘tadi | `procurement.accept` + SSC doirasi |
 | POST | `/procurement-assignments/{id}/complete` | `{comment?}` — barcha bosqichlar `completed`/`skipped` bo‘lsa (aks holda 422 `stages_not_finished`); so‘rov `completed` | `procurement.manage` + SSC doirasi |
-| GET | `/procurement-assignments/{id}/letter` | joriy topshiriq xati PDF | policy `view` |
+| GET | `/procurement-assignments/{id}/letter` | eski topshiriqlardagi tizim xati PDF (yangilarida EDO xati fayllari `edo_letter` hujjati sifatida) | policy `view` |
 | POST | `/procurement-assignments/{id}/letter/regenerate` | PDF’ni joriy rekvizitlar bilan qayta yaratish (yangi versiya) | `settings.manage` yoki `purchase_requests.review_procurement` (so‘rov tashkiloti doirasida) |
 | PUT | `/procurement-stages/{id}` | `{status, started_at?, planned_end_date?, actual_end_date?, responsible_id?, comment?}`; `skipped` uchun izoh majburiy; sanalar kelajakda bo‘lmaydi; birinchi harakatda so‘rov `in_procurement` | `procurement.manage` + SSC doirasi, topshiriq faol |
 | GET | `/procurement-stages/{id}/logs` | bosqich tarixi (`changes` — maydon bo‘yicha [eski, yangi]) | view |
@@ -131,7 +134,7 @@
 | GET | `/attachments/{id}/versions` | 〃 |
 | DELETE | `/attachments/{id}` | yuklagan shaxs (obyekt tahrirlanadigan holatda) |
 
-Tizim yaratadigan hujjat turlari (`assignment_letter`) qo‘lda yuklanmaydi, almashtirilmaydi va o‘chirilmaydi — faqat `letter/regenerate` orqali yangi versiya.
+Tizim hujjat turlari (`assignment_letter` — eski topshiriqlar, `edo_letter` — EDO xati fayllari) qo‘lda yuklanmaydi, almashtirilmaydi va o‘chirilmaydi — `assignment_letter` faqat `letter/regenerate` orqali yangi versiya oladi; `edo_letter` faqat `send-to-ssc` orqali qo‘shiladi.
 | GET/POST | `/{type}/{id}/comments` | ko‘rish huquqi |
 | GET | `/{type}/{id}/timeline` | audit yozuvlari (obyekt va unga bog‘liq hujjat/izoh/bosqichlar), `action_label`, status nomlari bilan |
 
@@ -147,7 +150,7 @@ Tizim yaratadigan hujjat turlari (`assignment_letter`) qo‘lda yuklanmaydi, alm
 | DELETE | `/profile/telegram` | bog‘lanishni o‘chirish |
 | POST | `/telegram/webhook` | **ochiq**, lekin `X-Telegram-Bot-Api-Secret-Token` = `TELEGRAM_WEBHOOK_SECRET` bo‘lishi shart (aks holda `403`, secret sozlanmagan bo‘lsa `404`); faqat `/start <kod>` qabul qilinadi |
 
-Hodisalar (`event`): `request.submitted`, `request.awaiting_procurement`, `request.awaiting_management`, `request.returned`, `request.rejected`, `request.approved`, `request.cancelled`, `request.completed`, `assignment.new`, `assignment.accepted`, `assignment.responsible`, `stage.changed`, `deadline.approaching`, `deadline.overdue`, `plan.submitted`, `plan.approved`, `plan.returned`. Telegram xabari queue (`SendTelegramMessage`: 5 urinish, 30s→30daq backoff, 429 da `retry_after`, 400/403 da hisob nofaol qilinadi) orqali yuboriladi.
+Hodisalar (`event`): `request.submitted`, `request.awaiting_procurement`, `request.awaiting_edo_letter`, `request.sent_to_ssc`, `request.returned_by_ssc`, `request.returned`, `request.rejected`, `request.cancelled`, `request.completed`, `assignment.new`, `assignment.accepted`, `assignment.responsible`, `stage.changed`, `deadline.approaching`, `deadline.overdue`, `plan.submitted`, `plan.approved`, `plan.returned`. Telegram xabari queue (`SendTelegramMessage`: 5 urinish, 30s→30daq backoff, 429 da `retry_after`, 400/403 da hisob nofaol qilinadi) orqali yuboriladi.
 
 ## Dashboard
 | Metod | Yo‘l | Ruxsat |

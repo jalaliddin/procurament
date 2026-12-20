@@ -48,7 +48,7 @@ backend/app/
 
 ### Asosiy qoidalar
 1. **Controller yupqa**: FormRequest → Policy → Service → Resource.
-2. **Status o‘zgarishi faqat `WorkflowService::transition()`** orqali: o‘tish `workflow_transitions` jadvalidan tekshiriladi, qator `lockForUpdate()` bilan qulflanadi, `approvals` va `activity_logs` ga yoziladi, bildirishnoma commit’dan keyin yuboriladi. Ikki marta tasdiqlash: ikkinchi so‘rov qulf bo‘shagach statusni o‘zgargan holda topadi va `409 Conflict` oladi. Har bir obyekt turining `WorkflowHandler`i ruxsat (`authorize`), biznes tekshiruvi (`validate`), qo‘shimcha amallar (`apply`) va avtomatik keyingi qadam (`followUp`, masalan rahbar tasdig‘idan keyin `send_to_ssc`) ni belgilaydi; tizim qadamlari ham shu tranzaksiyada, ruxsat tekshiruvisiz, audit’da `system: true` bilan yoziladi.
+2. **Status o‘zgarishi faqat `WorkflowService::transition()`** orqali: o‘tish `workflow_transitions` jadvalidan tekshiriladi, qator `lockForUpdate()` bilan qulflanadi, `approvals` va `activity_logs` ga yoziladi, bildirishnoma commit’dan keyin yuboriladi. Ikki marta tasdiqlash: ikkinchi so‘rov qulf bo‘shagach statusni o‘zgargan holda topadi va `409 Conflict` oladi. Har bir obyekt turining `WorkflowHandler`i ruxsat (`authorize`), biznes tekshiruvi (`validate`), qo‘shimcha amallar (`apply`) va avtomatik keyingi qadam (`followUp`) ni belgilaydi — hozir hech bir handler uni ishlatmaydi (rahbar bosqichi olib tashlangan, `send_to_ssc` bo‘lim boshlig‘i amali); tizim qadamlari (`accept`, `start`, `complete`, `return_from_ssc`) ham shu tranzaksiyada, ruxsat tekshiruvisiz, audit’da `system: true` bilan yoziladi.
 3. **Ombor**: `StockService` har bir operatsiyada `stock_balances` qatorini `lockForUpdate()` bilan oladi, yangi qoldiqni hisoblaydi, manfiy bo‘lsa rad etadi, jurnalga `balance_after` bilan yozadi. Bazadagi `CHECK` cheklovlari oxirgi himoya chizig‘i.
 4. **Ko‘rish doirasi**: `DataScope` foydalanuvchi uchun ruxsat etilgan tashkilot ID’larini (keshlangan daraxt asosida) hisoblaydi; modellar `scopeVisibleTo(User)` orqali ro‘yxat, dashboard va hisobotlarda bir xil qo‘llaydi. Policy’lar ham shu xizmatdan foydalanadi (IDOR himoyasi).
 5. **RBAC**: `spatie/laravel-permission`. Kodda faqat **permission** tekshiriladi, rol nomi emas. Rollar va ularning permissionlari UI orqali o‘zgartiriladi.
@@ -108,7 +108,7 @@ frontend/src/
 * Zaxira: `scripts/backup.sh` (`mysqldump --single-transaction` + `storage/app` tar, 0600, 14 kun rotatsiya), tiklash `scripts/restore.sh` (maintenance rejimi, worker’lar to‘xtatiladi), yangilash `scripts/update.sh`. Buyruqlar — [README.md](README.md).
 
 ## 5. Kengaytirish nuqtalari (AI va integratsiyalar — keyingi bosqich)
-* `App\Contracts\StockMatcher` — hozir `CatalogStockMatcher` (katalog ID bo‘yicha). AI semantik moslik shu interfeysning yangi implementatsiyasi bo‘ladi.
+* `App\Services\Stock\SimilarStockFinder` (+ `StockText`) — ombordagi o‘xshash TMBlarni normallashtirilgan matn (kirill/lotin ko‘rinishdosh harflar, raqamlar aynan) bo‘yicha topadi; AI emas. AI semantik moslik keyinchalik shu qidiruvning o‘rniga yoki yoniga ulanadi.
 * `App\Contracts\RequestValidator` — hozir limit tekshiruvi; AI texnik/narx tekshiruvi qo‘shimcha validator sifatida ulanadi.
 * Notification kanallari: `database`, `telegram`; email — Laravel `mail` kanalini `WorkflowNotification::via()` ga qo‘shish kifoya.
 * Elektron imzo: `attachments` versiyalash va `procurement_assignments.letter_*` maydonlari imzo metama’lumotlari uchun kengaytiriladi.

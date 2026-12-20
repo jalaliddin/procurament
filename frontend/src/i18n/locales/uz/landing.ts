@@ -18,9 +18,10 @@ export default {
       item: 'Monoblok kompyuter, 5 dona',
       head: 'Bo‘lim boshlig‘i',
       procurement: 'Xaridlar bo‘limi',
-      management: 'Rahbariyat',
+      edo: 'EDO xati bilan SSCga yuborish',
       approved: 'Tasdiqladi',
       agreed: 'Kelishdi',
+      sent: 'Yubordi',
       ssc: 'SSC xarid jarayoni',
       sscProgress: '5 / 12 bosqich',
       done: 'Yakun',
@@ -39,7 +40,7 @@ export default {
       },
       requests: {
         title: 'Xarid so‘rovlari',
-        text: 'So‘rov bo‘lim boshlig‘i, xaridlar bo‘limi va rahbariyat orqali o‘tadi. Har bir qaror izohi bilan saqlanadi.',
+        text: 'So‘rov bo‘lim boshlig‘i va xaridlar bo‘limi orqali o‘tadi, so‘ng EDO xati bilan SSCga yuboriladi. Har bir qaror izohi bilan saqlanadi.',
       },
       ssc: {
         title: 'SSC xarid jarayoni',
@@ -82,17 +83,17 @@ export default {
         procurement: {
           title: 'Kelishish',
           who: 'Xaridlar bo‘limi',
-          text: 'So‘rovni tekshiradi, kelishadi va rahbariyatga yuboradi.',
+          text: 'So‘rovni tekshiradi va kelishadi. Kelishilgach bo‘lim boshlig‘iga EDO xatini ilova qilish haqida xabar boradi.',
         },
-        management: {
-          title: 'Rahbar tasdig‘i',
-          who: 'Rahbariyat',
-          text: 'Yakuniy qarorni beradi. Tasdiqlangan so‘rov avtomatik SSCga yuboriladi va topshiriq xati PDF ko‘rinishida shakllanadi.',
+        edo: {
+          title: 'EDO xati bilan SSCga yuborish',
+          who: 'Bo‘lim boshlig‘i',
+          text: 'EDO (ijro) xatining fayllarini (1 tadan 10 tagacha), xat raqami va sanasini kiritib so‘rovni SSCga yuboradi.',
         },
         accept: {
           title: 'Topshiriqni qabul qilish',
           who: 'SSC xarid mutaxassisi',
-          text: 'Topshiriq qabul qilinadi va mas’ul biriktiriladi. Muddat odatda 30 kun; so‘rovda kerakli sana ertaroq ko‘rsatilgan bo‘lsa, o‘sha sana.',
+          text: 'EDO xatini so‘rov bilan solishtiradi: mos bo‘lsa topshiriqni qabul qilib mas’ul biriktiradi, mos bo‘lmasa izoh bilan bo‘limga qaytaradi. Muddat odatda 30 kun; so‘rovda kerakli sana ertaroq ko‘rsatilgan bo‘lsa, o‘sha sana.',
         },
         stages: {
           title: 'Xarid bosqichlari',
@@ -127,9 +128,9 @@ export default {
       role: 'Rol',
       duty: 'Vazifasi',
       staff: { name: 'Bo‘lim/xizmat mas’ul xodimi', text: 'Yillik talabnoma va xarid so‘rovlarini kiritadi, ombordagi qoldiqni tekshiradi va rezerv qiladi.' },
-      head: { name: 'Bo‘lim/xizmat boshlig‘i', text: 'Bo‘lim talabnomasi va so‘rovlarini tasdiqlaydi, qaytaradi yoki rad etadi.' },
-      procurement: { name: 'Xaridlar bo‘limi', text: 'So‘rovlarni tekshiradi va kelishadi, rahbariyatga yuboradi, tovarlar katalogini yuritadi.' },
-      management: { name: 'Rahbariyat', text: 'So‘rovlarga yakuniy tasdiq beradi, jarayonni dashboard va hisobotlar orqali kuzatadi.' },
+      head: { name: 'Bo‘lim/xizmat boshlig‘i', text: 'Bo‘lim talabnomasi va so‘rovlarini tasdiqlaydi, qaytaradi yoki rad etadi; xaridlar bo‘limi kelishgach so‘rovni EDO xati bilan SSCga yuboradi.' },
+      procurement: { name: 'Xaridlar bo‘limi', text: 'So‘rovlarni tekshiradi va kelishadi, tovarlar katalogini yuritadi.' },
+      management: { name: 'Rahbariyat', text: 'Jarayonni dashboard va hisobotlar orqali kuzatadi (monitoring).' },
       sscSpecialist: { name: 'SSC xarid mutaxassisi', text: 'Topshiriqni qabul qiladi, bosqichlar va hujjatlarni yuritadi, xaridni yakunlaydi.' },
       sscWarehouse: { name: 'SSC ombor mudiri', text: 'Ombor qoldiqlari va kirim-chiqimni yuritadi, rezerv qilingan tovarni beradi.' },
       auditor: { name: 'Kuzatuvchi / Auditor', text: 'Ma’lumotlarni faqat ko‘radi: hisobotlar va barcha amallar jurnali.' },

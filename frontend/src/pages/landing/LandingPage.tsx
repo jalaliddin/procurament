@@ -32,7 +32,7 @@ const STEPS: { key: string; phase?: 'plan' | 'approve' | 'ssc' }[] = [
   { key: 'request', phase: 'approve' },
   { key: 'head' },
   { key: 'procurement' },
-  { key: 'management' },
+  { key: 'edo' },
   { key: 'accept', phase: 'ssc' },
   { key: 'stages' },
   { key: 'complete' },
@@ -193,7 +193,7 @@ function SampleRequest() {
   const stops = [
     { name: t('landing.sample.head'), state: t('landing.sample.approved'), status: 'done' },
     { name: t('landing.sample.procurement'), state: t('landing.sample.agreed'), status: 'done' },
-    { name: t('landing.sample.management'), state: t('landing.sample.approved'), status: 'done' },
+    { name: t('landing.sample.edo'), state: t('landing.sample.sent'), status: 'done' },
     { name: t('landing.sample.ssc'), state: t('landing.sample.sscProgress'), status: 'current' },
     { name: t('landing.sample.done'), state: '', status: 'todo' },
   ] as const;

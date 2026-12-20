@@ -2,6 +2,8 @@
 
 Yillik talabnomadan boshlab ombor tekshiruvi, xarid so‘rovi, ko‘p bosqichli tasdiqlash va SSC xarid jarayonigacha bo‘lgan zanjirni yuritadigan veb-tizim.
 
+**Xarid so‘rovi oqimi:** so‘rov egasi tayyorlaydi → bo‘lim boshlig‘i tasdiqlaydi → xaridlar bo‘limi kelishadi → bo‘lim boshlig‘i EDO (ijro) xati fayllarini ilova qilib so‘rovni SSCga yuboradi → SSC xatni tekshirib topshiriqni qabul qiladi yoki izoh bilan qaytaradi (qaytarilsa, bo‘lim to‘g‘ri xatni qayta yuboradi). Rahbariyat tasdig‘i bosqichi yo‘q; «Rahbariyat» roli jarayonni dashboard va hisobotlar orqali kuzatadi. Omborda so‘rov bandiga aniq mos TMB bilan birga o‘xshash nomli TMBlar ham taklif qilinadi.
+
 | Qatlam | Texnologiya |
 |--------|-------------|
 | Backend | Laravel 13 (PHP 8.4), REST `/api/v1`, Sanctum SPA cookie auth, spatie/permission |
