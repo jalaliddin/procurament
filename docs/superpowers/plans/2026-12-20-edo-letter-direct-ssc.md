@@ -21,6 +21,7 @@
 - Miqdor va pul hisob-kitobi faqat `App\Support\Money` orqali.
 - Migratsiyalar production’da xavfsiz bo‘lishi kerak: destruktiv buyruq yo‘q, tarix (approvals, activity_logs, eski xatlar) o‘chirilmaydi. `management_review`/`management_approved` status kodlari va enum case’lari tarix uchun qoladi.
 - Buyruqlar: backend testlari — `make test-backend args="--filter <Nom>"`, to‘liq suite — `make test-backend`, lint — `make lint`. Frontend — `cd frontend && npm test && npm run lint && npm run typecheck`.
+- **Ish alohida git worktree’da bajariladi** (`superpowers:using-git-worktrees`): shu repoda boshqa sessiya parallel ishlayapti (commit qilinmagan import o‘zgarishlari, «dark sidebar / dashboard» rejasi). Commit faqat shu task fayllari bilan: `git add -- <yo‘llar>`; `git add backend`, `git add frontend`, `git add .` ishlatilmaydi. `DashboardPage.tsx` va `navigation.ts` o‘sha rejada ham o‘zgaradi — merge’da ziddiyat bo‘lishi mumkin.
 - Commit xabari oxirida: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## Review Focus
@@ -195,7 +196,7 @@ Expected: PASS, birorta test yiqilmagan.
 - [ ] **Step 9: Commit**
 
 ```bash
-git add backend
+git add -- <shu task «Files» ro‘yxatidagi yo‘llar>
 git commit -m "Replace management approval with EDO letter sent directly to SSC"
 ```
 
@@ -274,7 +275,7 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend
+git add -- <shu task «Files» ro‘yxatidagi yo‘llar>
 git commit -m "Let SSC verify the EDO letter on accept and return mismatched requests"
 ```
 
@@ -332,7 +333,7 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend
+git add -- <shu task «Files» ro‘yxatidagi yo‘llar>
 git commit -m "Notify department heads to send the EDO letter; update inbox and dashboard"
 ```
 
@@ -437,7 +438,7 @@ Expected: PASS.
 - [ ] **Step 7: Commit**
 
 ```bash
-git add backend
+git add -- <shu task «Files» ro‘yxatidagi yo‘llar>
 git commit -m "Suggest similar stock items by normalized name matching"
 ```
 
@@ -492,7 +493,7 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend
+git add -- <shu task «Files» ro‘yxatidagi yo‘llar>
 git commit -m "Allow reserving a confirmed similar stock item"
 ```
 
@@ -549,7 +550,7 @@ Expected: PASS. So‘ng ishlab turgan ilovada (`http://localhost:8088`, demo his
 - [ ] **Step 5: Commit**
 
 ```bash
-git add frontend
+git add -- <shu task «Files» ro‘yxatidagi yo‘llar>
 git commit -m "Add Send to SSC with EDO letter files on the request page"
 ```
 
@@ -578,7 +579,7 @@ Expected: PASS. Ilovada SSC xodimi bilan quyidagilar tekshiriladi: belgisiz qabu
 - [ ] **Step 3: Commit**
 
 ```bash
-git add frontend
+git add -- <shu task «Files» ro‘yxatidagi yo‘llar>
 git commit -m "Show EDO letter to SSC, require confirmation on accept, add return"
 ```
 
@@ -612,7 +613,7 @@ Expected: PASS. Ilovada qoralama so‘rov bandi uchun: o‘xshashlar chiqadi; qi
 - [ ] **Step 3: Commit**
 
 ```bash
-git add frontend
+git add -- <shu task «Files» ro‘yxatidagi yo‘llar>
 git commit -m "Show similar stock suggestions in the stock check dialog"
 ```
 
@@ -634,6 +635,6 @@ Expected: testlar PASS. `grep` natijasi faqat tarixga oid qasddan qoldirilgan jo
 - [ ] **Step 3: Commit**
 
 ```bash
-git add ASSUMPTIONS.md API_SPEC.md DATABASE.md ARCHITECTURE.md README.md frontend
+git add -- ASSUMPTIONS.md API_SPEC.md DATABASE.md ARCHITECTURE.md README.md frontend/src/i18n/locales/uz/landing.ts frontend/src/pages/landing
 git commit -m "Document the EDO letter flow and update the public overview page"
 ```
