@@ -23,7 +23,7 @@ Tizim ishga tushishidan oldin rahbariyatga ko‘rsatishga arziydigan, profession
   - KPI kartalar guruhlarga bo‘linadi: «Yillik talabnomalar», «Xarid so‘rovlari», «SSC xaridlari», «Ombor». Har guruhning sarlavhasi va ikonka rangi bor. Rolga ko‘ra ko‘rinadigan guruhlar hozirgidek `sections` dan olinadi.
   - Asosiy summa (`plans` bo‘lsa — talab qilingan summa, aks holda so‘rovlar summasi) to‘q ko‘k «hero» kartada ko‘rsatiladi.
   - Muddati o‘tganlar 0 dan ko‘p bo‘lsa, qizil urg‘u bilan ajralib turadi.
-  - Filtrlar ixchamroq bo‘ladi. Diagrammalar yangi kartalarda yumshoqroq ranglar bilan chiziladi. Statuslar diagrammasi backend bergan status ranglaridan foydalanadi.
+  - Filtrlar ixchamroq bo‘ladi. Diagrammalar yangi kartalarda chiziladi, mavjud tekshirilgan palitra saqlanadi. Statuslar diagrammasi bitta rangda qoladi: backend bergan 10 dan ortiq status rangi (indigo/violet/grape, cyan/teal) diagrammada bir-biridan ajralmaydi, nomlar esa o‘qda yozilgan.
 - **Mobil:** sidebar burger tugmasi orqali ochiladi.
 
 ## Quruvchiga qoldirilgan
