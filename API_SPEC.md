@@ -101,19 +101,19 @@
 | GET | `/approvals/inbox` | foydalanuvchi navbatidagi so‘rov va talabnomalar (yagona ro‘yxat) | auth |
 | GET | `/nav-counts` | `{inbox, notifications, procurement}` — menyu hisoblagichlari (`procurement` — qabul kutayotgan SSC topshiriqlari) | auth |
 
-`send_to_ssc` umumiy `transitions/{action}` orqali bajarilmaydi (fayllar kerak), `return_from_ssc` esa tizim amali: SSC topshiriqni qaytarganda bajariladi. So‘rov tarixi So‘rov tarixi — `GET /purchase-requests/{id}/timeline` (quyidagi polimorf bo‘limga qarang).
+`send_to_ssc` umumiy `transitions/{action}` orqali bajarilmaydi (fayllar kerak), `return_from_ssc` esa tizim amali: SSC topshiriqni qaytarganda bajariladi. So‘rov tarixi — `GET /purchase-requests/{id}/timeline` (quyidagi polimorf bo‘limga qarang).
 
 ## SSC xarid topshiriqlari
 | Metod | Yo‘l | Tavsif | Ruxsat |
 |---|---|---|---|
 | GET | `/procurement-assignments` | `filter[status (vergul bilan), responsible_id, ssc_organization_id, organization_id, department_id, mine, active, overdue, date_from, date_to]`, `search`, `sort`; har qatorda `stages_total`, `stages_done`, `stages_overdue`, `current_stage`, `delay_days` | `procurement.view` (SSC doirasi yoki so‘rovni ko‘ra oladiganlar) |
-| GET | `/procurement-assignments/{id}` | topshiriq + so‘rov qisqachasi + bosqichlar (`delay_days`, `is_overdue`, hujjat/izoh soni) + `letter` + `edo_letter {number, date, files[]}` (yoki null) + `letter` (faqat eski topshiriqlar) + `can {accept, return, change_responsible, manage, complete, regenerate_letter, attach, comment, view_request}` | policy `view` |
-| POST | `/procurement-assignments/{id}/accept` | `{responsible_id, letter_verified: true, comment?}` — `letter_verified` («EDO xati so‘rovga mos») majburiy, aks holda 422 → bosqichlar shablondan nusxalanadi, so‘rov `accepted_by_ssc`; takroriy — 409 | `procurement.accept` + SSC doirasi |
+| GET | `/procurement-assignments/{id}` | topshiriq + so‘rov qisqachasi + bosqichlar (`delay_days`, `is_overdue`, hujjat/izoh soni) + `edo_letter {number, date, files[]}` (yoki null) + `letter` (faqat eski topshiriqlar) + `can {accept, return, change_responsible, manage, complete, regenerate_letter, attach, comment, view_request}` | policy `view` |
+| POST | `/procurement-assignments/{id}/accept` | `{responsible_id, letter_verified: true, comment?}` — `letter_verified` («EDO xati so‘rovga mos») `edo_letter` mavjud bo‘lsa majburiy, aks holda 422 (EDO xati ilova qilinmagan eski topshiriqlarda talab qilinmaydi va jurnalga yozilmaydi) → bosqichlar shablondan nusxalanadi, so‘rov `accepted_by_ssc`; takroriy — 409 | `procurement.accept` + SSC doirasi |
 | POST | `/procurement-assignments/{id}/return` | `{comment}` (majburiy, ≤ 2000) — topshiriq `cancelled`, so‘rov `procurement_agreed` ga qaytadi; topshiriq `new` holatida bo‘lmasa — 409 | `procurement.accept` + SSC doirasi |
 | PUT | `/procurement-assignments/{id}/responsible` | `{responsible_id, comment?}` — yakunlanmagan bosqichlar ham yangi mas’ulga o‘tadi | `procurement.accept` + SSC doirasi |
 | POST | `/procurement-assignments/{id}/complete` | `{comment?}` — barcha bosqichlar `completed`/`skipped` bo‘lsa (aks holda 422 `stages_not_finished`); so‘rov `completed` | `procurement.manage` + SSC doirasi |
 | GET | `/procurement-assignments/{id}/letter` | eski topshiriqlardagi tizim xati PDF (yangilarida EDO xati fayllari `edo_letter` hujjati sifatida) | policy `view` |
-| POST | `/procurement-assignments/{id}/letter/regenerate` | PDF’ni joriy rekvizitlar bilan qayta yaratish (yangi versiya) | `settings.manage` yoki `purchase_requests.review_procurement` (so‘rov tashkiloti doirasida) |
+| POST | `/procurement-assignments/{id}/letter/regenerate` | PDF’ni joriy rekvizitlar bilan qayta yaratish (yangi versiya) | `settings.manage` yoki `purchase_requests.review_procurement` (so‘rov tashkiloti doirasida). Xato: 422 `no_system_letter` — topshiriqda tizim xati yo‘q (EDO xati bilan yuborilgan) |
 | PUT | `/procurement-stages/{id}` | `{status, started_at?, planned_end_date?, actual_end_date?, responsible_id?, comment?}`; `skipped` uchun izoh majburiy; sanalar kelajakda bo‘lmaydi; birinchi harakatda so‘rov `in_procurement` | `procurement.manage` + SSC doirasi, topshiriq faol |
 | GET | `/procurement-stages/{id}/logs` | bosqich tarixi (`changes` — maydon bo‘yicha [eski, yangi]) | view |
 | GET | `/procurement-stage-templates` | `filter[is_active]` | `procurement.view` yoki `settings.manage` |
