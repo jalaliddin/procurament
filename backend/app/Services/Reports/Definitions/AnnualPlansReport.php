@@ -49,7 +49,7 @@ class AnnualPlansReport extends Report
             'items_count' => ['label' => 'Qatorlar', 'type' => 'int', 'width' => 9, 'sum' => true],
             'total_amount' => ['label' => 'Talab qilingan summa', 'type' => 'money', 'width' => 18, 'sum' => true],
             'approved_amount' => ['label' => 'Tasdiqlangan summa', 'type' => 'money', 'width' => 18, 'sum' => true],
-            'used_amount' => ['label' => 'So‘rovlarda foydalanilgan', 'type' => 'money', 'width' => 18, 'sum' => true],
+            'used_amount' => ['label' => 'Foydalanilgan', 'type' => 'money', 'width' => 18, 'sum' => true],
             'used_percent' => ['label' => 'Foydalanish, %', 'type' => 'percent', 'width' => 12],
         ];
     }
@@ -57,7 +57,7 @@ class AnnualPlansReport extends Report
     public function rows(User $user, ReportFilters $f): iterable
     {
         $stats = $this->queries->planItems($user, $f)
-            ->selectRaw('annual_plans.id as plan_id, COUNT(*) as items_count, SUM(annual_plan_items.total_amount) as total, SUM(annual_plan_items.approved_amount) as approved')
+            ->selectRaw('annual_plans.id as plan_id, COUNT(*) as items_count, SUM(annual_plan_items.total_amount) as total, SUM(annual_plan_items.approved_amount) as approved, SUM(annual_plan_items.executed_before_amount) as executed_before')
             ->groupBy('annual_plans.id')->toBase()->get()->keyBy('plan_id');
 
         $planIds = $this->queries->plans($user, $f)->select('annual_plans.id');
@@ -74,7 +74,8 @@ class AnnualPlansReport extends Report
             /** @var AnnualPlan $plan */
             $s = $stats[$plan->id] ?? null;
             $approved = Money::normalize((string) ($s->approved ?? '0'));
-            $usedAmount = Money::normalize((string) ($used[$plan->id] ?? '0'));
+            // Xarid so‘rovlari + tizimdan oldin bajarilgan qism (talabnoma shaklidagi «Исполненное»)
+            $usedAmount = Money::add(Money::normalize((string) ($used[$plan->id] ?? '0')), Money::normalize((string) ($s->executed_before ?? '0')));
             yield [
                 'year' => $plan->year,
                 'organization' => $plan->organization?->name,

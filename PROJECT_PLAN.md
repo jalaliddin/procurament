@@ -89,6 +89,16 @@
 - **Topilgan va tuzatilgan xatolar:** so‘rovlar ro‘yxatida `letter_date` yo‘qligi sababli 500 (strict mode), login’dan keyin oldingi sahifaga qaytmaslik, dashboard kechikish badge’i kesilishi.
 - **README.md:** Ubuntu o‘rnatish, local va production ishga tushirish, migratsiya, seed, build, loglar, zaxira/tiklash, yangilash, CI buyruqlari, demo hisoblar (faqat development).
 
+## Phase 8 dan keyin ✅ (backend 157 test, frontend 23 test)
+- **Production:** reverse proxy rejimi (`NGINX_MODE=proxy` — serverdagi nginx + certbot ortida), domen `procurement.urtg.uz`.
+- **Landing sahifa:** tizim haqida, ishlash tartibi (9 qadam), rollar, savollar; `/` (mehmon) va `/about`.
+- **Bo‘limlarning o‘z shakllari** (`templatefiles/` asosida, ASSUMPTIONS B10–B15, C7–C12):
+  - talabnoma importi «Годовые МТР заявки» va «Годовые заявки по Услугам» shakllarini qabul qiladi (2 qatorli sarlavha, choraklar, obyekt, shartnoma, bajarish usuli, oldin bajarilgan qism); bandlarda shu maydonlar ko‘rinadi va tahrirlanadi; shablon tugmalari shu ikki shaklni beradi;
+  - oldin bajarilgan qism limit, band qoldig‘i va hisobotlarda hisobga olinadi;
+  - 1C «Отчет по складу» oylik sinxronlash: qoldiq hisobotga tenglashtiriladi, yo‘q tovar katalogga qo‘shiladi, hisobotda yo‘q tovar 0 ga tushadi, rezervli tovar saqlanadi, bir nechta bo‘limli faylda bo‘lim tanlanadi;
+  - standart o‘lchov birliklari va ularning ruscha/o‘zbekcha yozuvlari migratsiya bilan qo‘shildi.
+  - Real fayllar bilan tekshirildi: MTR 69/69, xizmatlar 6/6, 1C 1-bo‘lim 612/612, 2-bo‘lim 340/343 (3 qatorda tanilmagan birlik).
+
 ## Har bir phase yakunida
 1. `make test` (backend) va `npm run build && npm test` (frontend).
 2. O‘zgargan fayllar va natijalar hisoboti.

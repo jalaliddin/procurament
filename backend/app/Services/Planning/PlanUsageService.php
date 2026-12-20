@@ -8,7 +8,8 @@ use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Talabnoma bandlari bo‘yicha xarid so‘rovlarida band qilingan (ishlatilgan) miqdor va summa.
+ * Talabnoma bandlari bo‘yicha ishlatilgan miqdor va summa: xarid so‘rovlarida band qilingani
+ * va tizimdan oldin bajarilgani (talabnoma shaklidagi «Исполненное Кол-во»).
  * Qoralama, qaytarilgan, rad etilgan va bekor qilingan so‘rovlar limitni egallamaydi.
  */
 class PlanUsageService
@@ -40,10 +41,20 @@ class PlanUsageService
         foreach ($itemIds as $id) {
             $result[$id] = ['quantity' => Money::zero(Money::QUANTITY_SCALE), 'amount' => Money::zero()];
         }
-        foreach ($rows as $row) {
+        $before = DB::table('annual_plan_items')->whereIn('id', $itemIds)
+            ->where(fn ($q) => $q->where('executed_before_quantity', '>', 0)->orWhere('executed_before_amount', '>', 0))
+            ->get(['id', 'executed_before_quantity', 'executed_before_amount']);
+        foreach ($before as $row) {
             $result[(int) $row->id] = [
-                'quantity' => Money::normalize((string) $row->quantity, Money::QUANTITY_SCALE),
-                'amount' => Money::normalize((string) $row->amount),
+                'quantity' => Money::normalize((string) $row->executed_before_quantity, Money::QUANTITY_SCALE),
+                'amount' => Money::normalize((string) $row->executed_before_amount),
+            ];
+        }
+        foreach ($rows as $row) {
+            $id = (int) $row->id;
+            $result[$id] = [
+                'quantity' => Money::addQty($result[$id]['quantity'], (string) $row->quantity),
+                'amount' => Money::add($result[$id]['amount'], (string) $row->amount),
             ];
         }
 

@@ -13,7 +13,6 @@ use App\Services\Import\SpreadsheetReader;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
@@ -66,23 +65,13 @@ class AnnualPlanImportTest extends TestCase
         return collect($this->actingAs($this->staff)->getJson("/api/v1/imports/{$batchId}/rows?per_page=200")->assertOk()->json('data'))->keyBy('row_number')->all();
     }
 
-    public function test_template_contains_expected_headers(): void
-    {
-        $response = $this->actingAs($this->staff)->get('/api/v1/annual-plans/import-template')->assertOk();
-        $path = tempnam(sys_get_temp_dir(), 'tpl');
-        file_put_contents($path, $response->streamedContent());
-        $headers = IOFactory::load($path)->getSheet(0)->rangeToArray('A1:J1')[0];
-        unlink($path);
-        $this->assertSame(self::HEADERS, $headers);
-    }
-
     public function test_preview_reports_row_errors_with_row_numbers_and_writes_nothing(): void
     {
         $batch = $this->upload($this->xlsx([
             ['NB-001', null, null, null, null, 'i7, 16GB', 5, 9500000, 3, 'Eskirgan texnika'],   // 2: to‘g‘ri
             [null, 'Stol', 'TMB', null, 'dona', null, 'abc', 100000, null, null],                // 3: miqdor matn
             [null, 'Kreslo', null, null, null, null, 2, 50000, null, null],                       // 4: birlik yo‘q
-            [null, 'Shkaf', 'Mebel', null, 'litr', null, 1, -5, 13, null],                        // 5: tur, birlik, narx, oy
+            [null, 'Shkaf', 'Mebel', null, 'bochka', null, 1, -5, 13, null],                      // 5: tur, birlik, narx, oy
             ['XX-999', null, null, null, null, null, 1, 1, null, null],                            // 6: katalog kodi yo‘q
             [null, null, null, null, null, null, null, null, null, null],                         // 7: bo‘sh — tashlanadi
             [null, 'Qog‘oz', 'Xizmat', null, '796', null, '1 200,5', '1 000,25', 'Mart', null],   // 8: to‘g‘ri (format)

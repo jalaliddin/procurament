@@ -13,7 +13,7 @@ class CatalogTest extends TestCase
     {
         $parent = Category::create(['name' => 'Kompyuter texnikasi', 'code' => 'IT']);
         $child = Category::create(['name' => 'Monobloklar', 'code' => 'IT-MB', 'parent_id' => $parent->id]);
-        $unit = Unit::create(['name' => 'dona', 'short_name' => 'dona', 'code' => 'PCS']);
+        $unit = Unit::query()->where('code', 'PCS')->firstOrFail(); // standart birlik (migratsiya)
 
         return [$parent, $child, $unit];
     }

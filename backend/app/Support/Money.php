@@ -86,6 +86,12 @@ final class Money
         return number_format(0, $scale, '.', '');
     }
 
+    /** Xabarlar uchun: «12.500» → «12.5», «5.000» → «5». */
+    public static function trimQty(string $value): string
+    {
+        return str_contains($value, '.') ? rtrim(rtrim($value, '0'), '.') : $value;
+    }
+
     /** Half-up yaxlitlash (manfiy sonlar uchun ham simmetrik). */
     public static function round(string $value, int $scale): string
     {

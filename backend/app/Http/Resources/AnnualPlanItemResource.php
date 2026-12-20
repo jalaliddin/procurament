@@ -44,6 +44,17 @@ class AnnualPlanItemResource extends JsonResource
             'currency' => $this->currency,
             'expected_month' => $this->expected_month,
             'justification' => $this->justification,
+            'q1_quantity' => $this->q1_quantity !== null ? (string) $this->q1_quantity : null,
+            'q2_quantity' => $this->q2_quantity !== null ? (string) $this->q2_quantity : null,
+            'q3_quantity' => $this->q3_quantity !== null ? (string) $this->q3_quantity : null,
+            'q4_quantity' => $this->q4_quantity !== null ? (string) $this->q4_quantity : null,
+            'object_name' => $this->object_name,
+            'contract_number' => $this->contract_number,
+            'note' => $this->note,
+            'execution_method' => $this->execution_method?->value,
+            'execution_method_label' => $this->execution_method?->label(),
+            'executed_before_quantity' => (string) $this->executed_before_quantity,
+            'executed_before_amount' => (string) $this->executed_before_amount,
             'status' => $this->status,
         ];
 

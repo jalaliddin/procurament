@@ -25,8 +25,14 @@ Har bir taxmin keyinchalik buyurtmachi bilan kelishib o‘zgartirilishi mumkin; 
 | B5 | Kutilayotgan xarid muddati **oy** (1–12) sifatida saqlanadi (Excel importi uchun eng qulay). |
 | B6 | Katalogda yo‘q band «yangi band taklifi» sifatida (`catalog_item_id = NULL`, nomi va o‘lchov birligi majburiy) kiritiladi. Xarid so‘rovida bunday band ham ishlatilishi mumkin, lekin ombor qoldig‘i tekshirilmaydi. |
 | B7 | Band o‘chirish faqat `draft`, `returned`, `revision` holatlarida va unga xarid so‘rovi bog‘lanmagan bo‘lsa mumkin. |
-| B8 | Excel importida **takroriy band** = shu talabnomada (yoki shu fayl ichida) bir xil katalog kodi, yoki katalog kodi bo‘lmasa — bir xil nom + o‘lchov birligi. Takroriylar previewda belgilanadi va foydalanuvchi «o‘tkazib yuborish» yoki «baribir qo‘shish»ni tanlaydi. |
+| B8 | Excel importida **takroriy band** = shu talabnomada (yoki shu fayl ichida) bir xil katalog kodi, yoki katalog kodi bo‘lmasa — bir xil nom + o‘lchov birligi + texnik xususiyatlar (bir xil nomli, lekin xususiyati boshqa bandlar — masalan, turli o‘lchamdagi ehtiyot qismlar — alohida band hisoblanadi). Takroriylar previewda belgilanadi va foydalanuvchi «o‘tkazib yuborish» yoki «baribir qo‘shish»ni tanlaydi. |
 | B9 | 200 qatordan ortiq import fayllari queue orqali qayta ishlanadi; kichiklari darhol (sinxron). Fayl hajmi chegarasi — 10 MB. |
+| B10 | Talabnoma importi bo‘limlarning o‘z shakllarini qabul qiladi: «Годовые МТР заявки» va «Годовые заявки по Услугам» (ruscha, 2 qatorli sarlavha — chorak va bajarish usuli ustunlari) hamda tizimning avvalgi o‘zbekcha shabloni. Ustunlar nomi bo‘yicha topiladi, tartibi muhim emas. «Shablonni yuklab olish» shu ikki shaklni beradi. |
+| B11 | Xizmatlar shaklidagi band — **1 × «xizmat»** (`SRV`), narxi = «Ориентировочная стоимость». «Исполненная стоимость» oldin bajarilgan summa sifatida yoziladi (miqdori 0). |
+| B12 | Chorak miqdorlari ixtiyoriy. To‘ldirilsa, yig‘indisi umumiy miqdorga teng bo‘lishi shart (importda ham, qo‘lda kiritishda ham). Fayldagi yil talabnoma yiliga, valyuta talabnoma valyutasiga teng bo‘lishi kerak; aks holda qator xato. |
+| B13 | «Исполненное Кол-во / стоимость» — tizimdan **oldin** bajarilgan qism (`executed_before_*`). U limitdan, band qoldig‘idan va hisobotlardagi «foydalanilgan» summadan ayriladi. Faqat miqdor berilsa, summa = miqdor × narx. |
+| B14 | Bajarish usuli («Возможность проведения»: o‘z kuchi / mahalliy pudratchi / xorijiy kompaniya) bitta qatorda faqat bittasi belgilanadi; obyekt, shartnoma raqami va izoh matn sifatida saqlanadi. |
+| B15 | Shakllardagi bandlar katalogga bog‘lanmaydi (`catalog_item_id = NULL`, B6). Shuning uchun bunday band uchun xarid so‘rovida ombor tekshiruvi ishlamaydi — kerak bo‘lsa bandni tahrirlab katalogga bog‘lash mumkin. |
 
 ## C. Ombor
 
@@ -38,6 +44,12 @@ Har bir taxmin keyinchalik buyurtmachi bilan kelishib o‘zgartirilishi mumkin; 
 | C4 | So‘rov rad etilsa yoki bekor qilinsa, berilmagan rezervlar avtomatik bo‘shatiladi (`release`). |
 | C5 | Ombor mosligi faqat **katalog ID** bo‘yicha aniqlanadi; foydalanuvchi texnik xususiyatlarni ko‘rib «mos keladi» deb tasdiqlamaguncha rezerv qilib bo‘lmaydi. Nom bo‘yicha avtomatik moslik yo‘q. |
 | C6 | Yillik talabnoma limiti so‘rovning **umumiy ehtiyoj miqdori** bo‘yicha hisoblanadi (ombordan rezerv qilingan qism ham ehtiyojning bir qismi). Xarid summasi esa faqat xarid qilinadigan miqdor (`quantity − reserved`) bo‘yicha. |
+| C7 | Ombor hisobi 1C’da yuritiladi; «Отчет по складу» har oy tizimga yuklanadi va qoldiq hisobotdagi miqdorga **tenglashtiriladi**: qoldiq yozuvi bo‘lmasa `initial`, bo‘lsa farq `adjustment` sifatida jurnalga yoziladi. Bir faylni qayta yuklash hech narsani o‘zgartirmaydi. |
+| C8 | 1C kodi katalog kodi sifatida ishlatiladi va 11 xonagacha nol bilan to‘ldiriladi (`70633` → `00000070633`). Katalogda yo‘q tovar avtomatik yaratiladi (tur — TMB, kategoriya — 1C guruhi: kod `1C-<schyot>`, nom — guruh nomi). |
+| C9 | Bir yuklash = bitta ombor (ombor mudirlari omborlar bo‘yicha ruxsatga ega). Faylda bir nechta bo‘lim bo‘lsa, bo‘lim nomi ombor nomi yoki kodiga to‘g‘ri kelmasa, foydalanuvchi bo‘limni tanlaydi. |
+| C10 | Shu bo‘limda yo‘q tovarning qoldig‘i 0 ga tushiriladi. Rezervi bor tovar o‘zgartirilmaydi va natijada alohida ko‘rsatiladi; yangi qoldiq rezervdan kam chiqsa, o‘sha qator xato bo‘ladi. |
+| C11 | Bo‘lim ichida takrorlangan kod miqdorlari qo‘shiladi; 3 kasrdan ortiq miqdor 3 kasrgacha yaxlitlanadi (ikkalasida ham qatorga izoh yoziladi). Katalogdagi birlikka mos kelmaydigan yoki tanilmagan birlik — qator xatosi. |
+| C12 | Standart o‘lchov birliklari (dona, komplekt, metr, kg, tonna, litr, m², m³, juft, xizmat va h.k.) migratsiya bilan qo‘shiladi; ruscha va o‘zbekcha yozuvlar (`шт`, `компл`, `пог.м`, `тн.`, `пара`…) ularga bog‘lanadi. Shu kod yoki nomdagi birlik bor bo‘lsa, qayta yaratilmaydi. Tanilmagan birlik «TMB va xizmatlar katalogi → O‘lchov birliklari»da qo‘shilgach taniladi. |
 
 ## D. Xarid so‘rovi va tasdiqlash
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ExecutionMethod;
 use App\Enums\ItemType;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -16,7 +17,11 @@ class AnnualPlanItem extends Model
         'annual_plan_id', 'line_no', 'catalog_item_id', 'name', 'type', 'category_id', 'unit_id', 'specifications',
         'quantity', 'unit_price', 'total_amount', 'approved_quantity', 'approved_unit_price', 'approved_amount',
         'currency', 'justification', 'expected_month', 'status',
+        'q1_quantity', 'q2_quantity', 'q3_quantity', 'q4_quantity', 'object_name', 'contract_number', 'note',
+        'execution_method', 'executed_before_quantity', 'executed_before_amount',
     ];
+
+    public const QUARTERS = ['q1_quantity', 'q2_quantity', 'q3_quantity', 'q4_quantity'];
 
     protected function casts(): array
     {
@@ -29,6 +34,13 @@ class AnnualPlanItem extends Model
             'approved_unit_price' => 'decimal:2',
             'approved_amount' => 'decimal:2',
             'expected_month' => 'integer',
+            'q1_quantity' => 'decimal:3',
+            'q2_quantity' => 'decimal:3',
+            'q3_quantity' => 'decimal:3',
+            'q4_quantity' => 'decimal:3',
+            'execution_method' => ExecutionMethod::class,
+            'executed_before_quantity' => 'decimal:3',
+            'executed_before_amount' => 'decimal:2',
             'line_no' => 'integer',
             'annual_plan_id' => 'integer',
             'catalog_item_id' => 'integer',

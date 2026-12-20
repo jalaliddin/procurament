@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Group, Loader, Paper, Radio, SegmentedControl, SimpleGrid, Stack, Stepper, Switch, Table, Text, ThemeIcon } from '@mantine/core';
 import { Dropzone } from '@mantine/dropzone';
 import { IconAlertTriangle, IconCheck, IconDownload, IconFileSpreadsheet, IconX } from '@tabler/icons-react';
@@ -6,9 +6,10 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useTranslation } from 'react-i18next';
 import { api, downloadFile, toApiError } from '@/api/client';
 import { buildParams } from '@/api/params';
+import { FULL_BADGE_STYLES } from '@/components/badgeStyles';
 import { notifyError, notifySuccess } from '@/components/notify';
 import { PageLoader } from '@/components/states';
-import { formatDateTime } from '@/lib/format';
+import { formatDate, formatDateTime, formatQty } from '@/lib/format';
 import type { ImportBatch, ImportRow, Paginated } from '@/types/api';
 
 const ROW_COLORS: Record<string, string> = { valid: 'green', invalid: 'red', duplicate: 'yellow', imported: 'teal', skipped: 'gray', failed: 'red' };
@@ -18,18 +19,50 @@ export interface ImportColumn {
   key: string;
   label: string;
   align?: 'right';
+  /** raw — fayldagi qiymat (standart), values — tekshirilgan/hisoblangan qiymat */
+  from?: 'raw' | 'values';
+  format?: 'qty' | 'change';
+}
+
+export interface ImportTemplate {
+  url: string;
+  params?: Record<string, unknown>;
+  name: string;
+  label: string;
+}
+
+interface ReportSection {
+  index: number;
+  title: string;
+  date: string | null;
+  items: number;
+}
+
+function cellValue(r: ImportRow, c: ImportColumn): ReactNode {
+  const v = (c.from === 'values' ? r.values : r.raw)[c.key];
+  if (v === null || v === undefined || v === '') return '';
+  if (c.format === 'qty') return formatQty(String(v));
+  if (c.format === 'change') {
+    const n = Number(v);
+    if (!n) return <Text span size="sm" c="dimmed">0</Text>;
+    return <Text span size="sm" fw={600} c={n > 0 ? 'teal.8' : 'red.8'}>{n > 0 ? '+' : ''}{formatQty(String(v))}</Text>;
+  }
+  return String(v);
 }
 
 /**
  * Umumiy Excel import ustasi: shablon → yuklash → preview (xatolar qator raqami bilan, takroriylar) → tasdiq → natija.
  * Tasdiqlanmaguncha maqsad obyektga hech narsa yozilmaydi.
  */
-export function ImportWizard({ type, targetId, templateUrl, templateName, columns, batchId, onBatch, onFinished }: {
+export function ImportWizard({ type, targetId, templates = [], templateHint, dropHint, columns, summary, batchId, onBatch, onFinished }: {
   type: string;
   targetId: number;
-  templateUrl: string;
-  templateName: string;
+  templates?: ImportTemplate[];
+  templateHint?: string;
+  dropHint?: string;
   columns: ImportColumn[];
+  /** Preview va natija ustidagi qo‘shimcha xulosa (masalan, ombor tenglashtirishi) */
+  summary?: (batch: ImportBatch) => ReactNode;
   batchId: number | null;
   onBatch: (id: number | null) => void;
   onFinished: () => void;
@@ -63,28 +96,44 @@ export function ImportWizard({ type, targetId, templateUrl, templateName, column
         <Stepper.Step label={t('imports.stepResult')} description={t('imports.stepResultDesc')} />
       </Stepper>
 
-      {step === 0 && <UploadStep type={type} targetId={targetId} templateUrl={templateUrl} templateName={templateName} onUploaded={(b) => { qc.setQueryData(['import', b.id], b); onBatch(b.id); }} />}
+      {step === 0 && <UploadStep type={type} targetId={targetId} templates={templates} templateHint={templateHint} dropHint={dropHint} onUploaded={(b) => { qc.setQueryData(['import', b.id], b); onBatch(b.id); }} />}
       {batchId && !batch && <PageLoader />}
-      {step === 1 && batch && <PreviewStep batch={batch} columns={columns} onChanged={(b) => { qc.setQueryData(['import', b.id], b); void qc.invalidateQueries({ queryKey: ['imports'] }); }} onReset={() => onBatch(null)} />}
-      {step === 2 && batch && <ResultStep batch={batch} columns={columns} onNew={() => onBatch(null)} />}
+      {step === 1 && batch && <PreviewStep batch={batch} columns={columns} summary={summary} onChanged={(b) => { qc.setQueryData(['import', b.id], b); void qc.invalidateQueries({ queryKey: ['imports'] }); }} onReset={() => onBatch(null)} />}
+      {step === 2 && batch && <ResultStep batch={batch} columns={columns} summary={summary} onNew={() => onBatch(null)} />}
     </Stack>
   );
 }
 
-function UploadStep({ type, targetId, templateUrl, templateName, onUploaded }: { type: string; targetId: number; templateUrl: string; templateName: string; onUploaded: (b: ImportBatch) => void }) {
+function UploadStep({ type, targetId, templates, templateHint, dropHint, onUploaded }: {
+  type: string;
+  targetId: number;
+  templates: ImportTemplate[];
+  templateHint?: string;
+  dropHint?: string;
+  onUploaded: (b: ImportBatch) => void;
+}) {
   const { t } = useTranslation();
   const [error, setError] = useState<string | null>(null);
+  // Faylda bir nechta bo‘lim (masalan, 1C hisobotida ikki ombor) — qaysi biri yuklanishini foydalanuvchi tanlaydi
+  const [pending, setPending] = useState<{ file: File; sections: ReportSection[]; message: string } | null>(null);
+  const [section, setSection] = useState<string | null>(null);
   const upload = useMutation({
-    mutationFn: async (file: File) => {
+    mutationFn: async ({ file, section }: { file: File; section?: number }) => {
       const form = new FormData();
       form.append('type', type);
       form.append('target_id', String(targetId));
       form.append('file', file);
+      if (section !== undefined) form.append('section', String(section));
       return (await api.post<{ data: ImportBatch }>('/imports', form)).data.data;
     },
     onSuccess: onUploaded,
-    onError: (e) => {
+    onError: (e, vars) => {
       const err = toApiError(e);
+      if (err.code === 'section_required' && Array.isArray(err.details.sections)) {
+        setPending({ file: vars.file, sections: err.details.sections as ReportSection[], message: err.message });
+        setSection(null);
+        return;
+      }
       setError(err.errors.file?.[0] ?? err.message);
     },
   });
@@ -92,24 +141,50 @@ function UploadStep({ type, targetId, templateUrl, templateName, onUploaded }: {
   return (
     <Paper p="lg">
       <Stack>
-        <Group justify="space-between" wrap="wrap">
-          <div>
-            <Text fw={600}>{t('imports.templateTitle')}</Text>
-            <Text size="sm" c="dimmed">{t('imports.templateHint')}</Text>
-          </div>
-          <Button variant="light" leftSection={<IconDownload size={16} />} onClick={() => void downloadFile(templateUrl, undefined, templateName).catch(notifyError)}>
-            {t('imports.downloadTemplate')}
-          </Button>
-        </Group>
-        <Dropzone onDrop={(files) => { setError(null); if (files[0]) upload.mutate(files[0]); }} multiple={false} loading={upload.isPending}
-          accept={['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel']} maxSize={10 * 1024 * 1024}
-          onReject={() => setError(t('imports.rejected'))}>
-          <Stack align="center" gap={6} mih={140} justify="center" style={{ pointerEvents: 'none' }}>
-            <IconFileSpreadsheet size={40} stroke={1.4} />
-            <Text fw={500}>{t('imports.dropHere')}</Text>
-            <Text size="xs" c="dimmed">{t('imports.limits')}</Text>
+        {templates.length > 0 && (
+          <Group justify="space-between" wrap="wrap">
+            <div>
+              <Text fw={600}>{t('imports.templateTitle')}</Text>
+              <Text size="sm" c="dimmed">{templateHint ?? t('imports.templateHint')}</Text>
+            </div>
+            <Group gap="xs">
+              {templates.map((tpl) => (
+                <Button key={tpl.name} variant="light" leftSection={<IconDownload size={16} />} onClick={() => void downloadFile(tpl.url, tpl.params, tpl.name).catch(notifyError)}>
+                  {tpl.label}
+                </Button>
+              ))}
+            </Group>
+          </Group>
+        )}
+        {pending ? (
+          <Stack gap="sm">
+            <Alert color="blue" icon={<IconFileSpreadsheet size={18} />} title={pending.file.name}>{pending.message}</Alert>
+            <Radio.Group value={section} onChange={setSection} label={t('imports.chooseSection')}>
+              <Stack gap={6} mt={6}>
+                {pending.sections.map((s) => (
+                  <Radio key={s.index} value={String(s.index)}
+                    label={t('imports.sectionOption', { title: s.title, n: s.items, date: s.date ? formatDate(s.date) : '—' })} />
+                ))}
+              </Stack>
+            </Radio.Group>
+            <Group justify="flex-end">
+              <Button variant="default" onClick={() => setPending(null)}>{t('imports.uploadAnother')}</Button>
+              <Button disabled={section === null} loading={upload.isPending} onClick={() => upload.mutate({ file: pending.file, section: Number(section) })}>
+                {t('imports.checkSection')}
+              </Button>
+            </Group>
           </Stack>
-        </Dropzone>
+        ) : (
+          <Dropzone onDrop={(files) => { setError(null); if (files[0]) upload.mutate({ file: files[0] }); }} multiple={false} loading={upload.isPending}
+            accept={['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel']} maxSize={10 * 1024 * 1024}
+            onReject={() => setError(t('imports.rejected'))}>
+            <Stack align="center" gap={6} mih={140} justify="center" style={{ pointerEvents: 'none' }}>
+              <IconFileSpreadsheet size={40} stroke={1.4} />
+              <Text fw={500} ta="center">{dropHint ?? t('imports.dropHere')}</Text>
+              <Text size="xs" c="dimmed">{t('imports.limits')}</Text>
+            </Stack>
+          </Dropzone>
+        )}
         {error && <Alert color="red" icon={<IconAlertTriangle size={18} />} title={t('imports.fileError')}>{error}</Alert>}
       </Stack>
     </Paper>
@@ -162,15 +237,16 @@ function RowsTable({ batch, columns, filter, overrides, onOverride }: {
             {rows.map((r) => (
               <Table.Tr key={r.id}>
                 <Table.Td>{r.row_number}</Table.Td>
-                <Table.Td><Badge color={ROW_COLORS[r.status]} variant="light">{r.status_label}</Badge></Table.Td>
+                <Table.Td><Badge color={ROW_COLORS[r.status]} variant="light" styles={FULL_BADGE_STYLES}>{r.status_label}</Badge></Table.Td>
                 {columns.map((c) => (
                   <Table.Td key={c.key} ta={c.align} c={r.errors.some((e) => e.field === c.key) ? 'red' : undefined} fw={r.errors.some((e) => e.field === c.key) ? 600 : undefined}>
-                    {r.raw[c.key] === null || r.raw[c.key] === undefined ? '' : String(r.raw[c.key])}
+                    {cellValue(r, c)}
                   </Table.Td>
                 ))}
                 <Table.Td>
                   {r.errors.map((e, i) => <Text key={i} size="xs" c="red">• {e.message}</Text>)}
                   {r.message && <Text size="xs" c="yellow.8">{r.message}</Text>}
+                  {typeof r.raw.note === 'string' && <Text size="xs" c="dimmed">{r.raw.note}</Text>}
                 </Table.Td>
                 {onOverride && (
                   <Table.Td>
@@ -197,7 +273,13 @@ function RowsTable({ batch, columns, filter, overrides, onOverride }: {
   );
 }
 
-function PreviewStep({ batch, columns, onChanged, onReset }: { batch: ImportBatch; columns: ImportColumn[]; onChanged: (b: ImportBatch) => void; onReset: () => void }) {
+function PreviewStep({ batch, columns, summary, onChanged, onReset }: {
+  batch: ImportBatch;
+  columns: ImportColumn[];
+  summary?: (batch: ImportBatch) => ReactNode;
+  onChanged: (b: ImportBatch) => void;
+  onReset: () => void;
+}) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<string>(batch.error_rows ? 'invalid' : batch.duplicate_rows ? 'duplicate' : 'all');
   const [strategy, setStrategy] = useState<'skip' | 'import'>('skip');
@@ -236,6 +318,7 @@ function PreviewStep({ batch, columns, onChanged, onReset }: { batch: ImportBatc
         <Counter label={t('imports.duplicates')} value={batch.duplicate_rows} color="yellow.8" />
       </SimpleGrid>
       <Text size="sm" c="dimmed">{t('imports.previewHint', { file: batch.original_name })}</Text>
+      {summary?.(batch)}
 
       <Group justify="space-between" wrap="wrap">
         <SegmentedControl value={filter} onChange={setFilter} data={[
@@ -279,7 +362,7 @@ function PreviewStep({ batch, columns, onChanged, onReset }: { batch: ImportBatc
   );
 }
 
-function ResultStep({ batch, columns, onNew }: { batch: ImportBatch; columns: ImportColumn[]; onNew: () => void }) {
+function ResultStep({ batch, columns, summary, onNew }: { batch: ImportBatch; columns: ImportColumn[]; summary?: (batch: ImportBatch) => ReactNode; onNew: () => void }) {
   const { t } = useTranslation();
   const running = ['queued', 'processing'].includes(batch.status);
 
@@ -300,6 +383,7 @@ function ResultStep({ batch, columns, onNew }: { batch: ImportBatch; columns: Im
           {!running && <Button variant="light" onClick={onNew}>{t('imports.newImport')}</Button>}
         </Group>
       </Paper>
+      {batch.status === 'completed' && summary?.(batch)}
       {batch.status !== 'cancelled' && !running && <RowsTable batch={batch} columns={columns} filter="all" />}
     </Stack>
   );
@@ -322,7 +406,7 @@ export function ImportHistory({ type, targetId, onOpen }: { type: string; target
           {query.data.data.map((b) => (
             <Table.Tr key={b.id} style={{ cursor: 'pointer' }} onClick={() => onOpen(b.id)}>
               <Table.Td><Text size="sm">{b.original_name}</Text><Text size="xs" c="dimmed">{b.user?.name} · {formatDateTime(b.created_at)}</Text></Table.Td>
-              <Table.Td><Badge color={BATCH_COLORS[b.status]} variant="light">{b.status_label}</Badge></Table.Td>
+              <Table.Td><Badge color={BATCH_COLORS[b.status]} variant="light" styles={FULL_BADGE_STYLES}>{b.status_label}</Badge></Table.Td>
               <Table.Td><Text size="xs">{t('imports.shortCounts', { total: b.total_rows, imported: b.imported_rows, errors: b.error_rows })}</Text></Table.Td>
             </Table.Tr>
           ))}

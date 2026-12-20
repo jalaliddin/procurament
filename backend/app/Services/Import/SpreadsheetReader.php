@@ -76,7 +76,11 @@ class SpreadsheetReader
         return $rows;
     }
 
-    /** Dastlabki 10 qatordan kamida 2 ta tanish sarlavhasi bor qatorni topadi. */
+    /**
+     * Dastlabki 10 qatordan kamida 2 ta tanish sarlavhasi bor qatorni topadi.
+     * Sarlavha ikki qatorli bo‘lishi mumkin (birlashtirilgan «1-квартал» ostida «Кол-во» va «Сумма»):
+     * keyingi qator bilan birga ko‘proq ustun tanilsa — ma’lumot uchinchi qatordan boshlanadi.
+     */
     private function findHeader(array $data, array $columns): array
     {
         $aliases = [];
@@ -89,17 +93,67 @@ class SpreadsheetReader
         foreach (array_slice($data, 0, 10, true) as $index => $cells) {
             $map = [];
             foreach ($cells as $colIndex => $value) {
-                $key = $aliases[self::normalize((string) $value)] ?? null;
-                if ($key !== null && ! in_array($key, $map, true)) {
-                    $map[$colIndex] = $key;
+                $this->assign($map, $colIndex, [(string) $value], $aliases);
+            }
+            if (count($map) < 2) {
+                continue;
+            }
+            if (isset($data[$index + 1])) {
+                $double = $this->doubleRowMap($cells, $data[$index + 1], $aliases);
+                if (count($double) > count($map)) {
+                    return [$index + 1, $double];
                 }
             }
-            if (count($map) >= 2) {
-                return [$index, $map];
-            }
+
+            return [$index, $map];
         }
 
         return [null, []];
+    }
+
+    /** Ikki qatorli sarlavha: «yuqori + pastki» (yuqori bo‘sh bo‘lsa — chapdagi birlashtirilgan yuqori), keyin yuqori, keyin pastki. */
+    private function doubleRowMap(array $top, array $bottom, array $aliases): array
+    {
+        $map = [];
+        $group = null;
+        $columns = array_unique(array_merge(array_keys($top), array_keys($bottom)));
+        sort($columns);
+        foreach ($columns as $colIndex) {
+            $upper = trim((string) ($top[$colIndex] ?? ''));
+            $lower = trim((string) ($bottom[$colIndex] ?? ''));
+            if ($upper !== '') {
+                $group = $upper;
+            } elseif ($lower === '') {
+                $group = null;
+
+                continue;
+            }
+            $candidates = [];
+            if ($lower !== '' && $group !== null) {
+                $candidates[] = $group.' '.$lower;
+            }
+            if ($upper !== '') {
+                $candidates[] = $upper;
+            }
+            if ($lower !== '') {
+                $candidates[] = $lower;
+            }
+            $this->assign($map, $colIndex, $candidates, $aliases);
+        }
+
+        return $map;
+    }
+
+    private function assign(array &$map, int $colIndex, array $labels, array $aliases): void
+    {
+        foreach ($labels as $label) {
+            $key = $aliases[self::normalize($label)] ?? null;
+            if ($key !== null && ! in_array($key, $map, true)) {
+                $map[$colIndex] = $key;
+
+                return;
+            }
+        }
     }
 
     public static function normalize(string $value): string
