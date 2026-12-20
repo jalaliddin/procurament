@@ -31,4 +31,12 @@ class StockTextTest extends TestCase
     {
         $this->assertSame(1.0, StockText::score('abc', 'Что-то другое', 'АВС'));
     }
+
+    public function test_code_with_punctuation_matches_query(): void
+    {
+        $this->assertSame(1.0, StockText::score('00-00012345', 'Boshqa nom', '00-00012345'));
+        $this->assertSame(1.0, StockText::score('kod 00-00012345 printer', 'Boshqa nom', '00-00012345'));
+        $this->assertSame(1.0, StockText::score('0000012345', 'Boshqa nom', '00-00012345'));
+        $this->assertSame(0.0, StockText::score('00-00099999', 'Boshqa nom', '00-00012345'));
+    }
 }

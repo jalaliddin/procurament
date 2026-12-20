@@ -53,13 +53,8 @@ final class StockText
             return 0.0;
         }
 
-        if ($code !== null && $code !== '') {
-            $lowerCode = self::normalize($code);
-            foreach ($queryTokens as $token) {
-                if ($token === $lowerCode) {
-                    return 1.0;
-                }
-            }
+        if ($code !== null && self::codeMatches($query, $queryTokens, $code)) {
+            return 1.0;
         }
 
         $nameTokens = self::tokens($name);
@@ -80,6 +75,40 @@ final class StockText
         $denominator = min(self::totalWeight($queryTokens), self::totalWeight($nameTokens));
 
         return min(1.0, $matched / $denominator);
+    }
+
+    /**
+     * Katalog kodi tinish belgilari bilan (masalan, 00-00012345) bo‘lishi mumkin: ikki tomondan faqat harf va
+     * raqamlar qoldirib solishtiriladi — butun so‘rov, alohida token yoki ketma-ket tokenlar birikmasi bilan.
+     *
+     * @param  array<int, string>  $queryTokens
+     */
+    private static function codeMatches(string $query, array $queryTokens, string $code): bool
+    {
+        $strip = static fn (string $s): string => preg_replace('/[^\p{L}\p{N}]+/u', '', self::normalize($s)) ?? '';
+        $needle = $strip($code);
+        if ($needle === '') {
+            return false;
+        }
+        if ($strip($query) === $needle) {
+            return true;
+        }
+
+        $count = count($queryTokens);
+        for ($i = 0; $i < $count; $i++) {
+            $joined = '';
+            for ($j = $i; $j < $count; $j++) {
+                $joined .= $queryTokens[$j];
+                if ($joined === $needle) {
+                    return true;
+                }
+                if (mb_strlen($joined, 'UTF-8') > mb_strlen($needle, 'UTF-8')) {
+                    break;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static function isNumber(string $token): bool
