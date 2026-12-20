@@ -172,7 +172,7 @@ class NotificationsTest extends TestCase
         $colleague = $this->userWithRole('ssc_specialist', ['organization_id' => $this->ssc->id]);
         [$request, $assignment] = $this->sentToSsc();
 
-        $this->actingAs($this->sscUser)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", ['responsible_id' => $colleague->id])->assertOk();
+        $this->actingAs($this->sscUser)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", ['letter_verified' => true, 'responsible_id' => $colleague->id])->assertOk();
         $this->assertContains('assignment.responsible', $this->events($colleague));
         $this->assertContains('assignment.accepted', $this->events($this->staff));
 
@@ -192,7 +192,7 @@ class NotificationsTest extends TestCase
     public function test_deadline_command_notifies_once_per_deadline(): void
     {
         [, $assignment] = $this->sentToSsc();
-        $this->actingAs($this->sscUser)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", ['responsible_id' => $this->sscUser->id])->assertOk();
+        $this->actingAs($this->sscUser)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", ['letter_verified' => true, 'responsible_id' => $this->sscUser->id])->assertOk();
         $stages = ProcurementStage::query()->where('procurement_assignment_id', $assignment->id)->orderBy('sort_order')->get();
         $today = CarbonImmutable::now('Asia/Tashkent');
         $stages[0]->update(['planned_end_date' => $today->subDays(2)->toDateString()]);

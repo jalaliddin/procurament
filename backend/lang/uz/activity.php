@@ -38,7 +38,7 @@ return [
         'return' => 'Qayta ishlashga qaytarildi',
         'reject' => 'Rad etildi',
         'send_to_management' => 'Rahbariyatga yuborildi',
-        'send_to_ssc' => 'EDO xati bilan SSCga yuborildi',
+        'send_to_ssc' => 'SSCga yuborildi',
         'return_from_ssc' => 'SSC qaytardi',
         'management_step_removed' => 'Rahbar bosqichi olib tashlandi (tizim)',
         'accept' => 'SSC qabul qildi',

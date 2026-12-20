@@ -6,6 +6,7 @@ use App\Enums\AssignmentStatus;
 use App\Enums\StageStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Procurement\AcceptAssignmentRequest;
+use App\Http\Requests\Procurement\ReturnAssignmentRequest;
 use App\Http\Resources\ProcurementAssignmentResource;
 use App\Models\ProcurementAssignment;
 use App\Models\ProcurementStage;
@@ -14,6 +15,7 @@ use App\Services\Documents\AttachmentService;
 use App\Services\Procurement\AssignmentLetterService;
 use App\Services\Procurement\AssignmentService;
 use App\Services\Procurement\SscStaffService;
+use App\Services\Purchasing\EdoLetterService;
 use App\Support\ListQuery;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -32,6 +34,7 @@ class ProcurementAssignmentController extends Controller
         private readonly AttachmentService $attachments,
         private readonly SscStaffService $staff,
         private readonly DataScope $scope,
+        private readonly EdoLetterService $edoLetters,
     ) {}
 
     public function index(Request $request): AnonymousResourceCollection
@@ -84,6 +87,13 @@ class ProcurementAssignmentController extends Controller
     public function accept(AcceptAssignmentRequest $request, ProcurementAssignment $procurementAssignment): ProcurementAssignmentResource
     {
         $assignment = $this->assignments->accept($procurementAssignment, (int) $request->validated('responsible_id'), $request->validated('comment'), $request->user());
+
+        return $this->detail($assignment, $request);
+    }
+
+    public function returnToDepartment(ReturnAssignmentRequest $request, ProcurementAssignment $procurementAssignment): ProcurementAssignmentResource
+    {
+        $assignment = $this->assignments->returnToDepartment($procurementAssignment, $request->validated('comment'), $request->user());
 
         return $this->detail($assignment, $request);
     }
@@ -151,6 +161,7 @@ class ProcurementAssignmentController extends Controller
         $gate = Gate::forUser($user);
 
         return (new ProcurementAssignmentResource($assignment))->withExtra([
+            'edo_letter' => $assignment->request ? $this->edoLetters->payload($assignment->request, $assignment) : null,
             'letter' => $letter ? [
                 'id' => $letter->id,
                 'title' => $letter->title,
@@ -160,10 +171,11 @@ class ProcurementAssignmentController extends Controller
             ] : null,
             'can' => [
                 'accept' => $assignment->status === AssignmentStatus::New && $gate->allows('accept', $assignment),
+                'return' => $assignment->status === AssignmentStatus::New && $gate->allows('accept', $assignment),
                 'change_responsible' => $active && $gate->allows('accept', $assignment),
                 'manage' => $active && $gate->allows('manage', $assignment),
                 'complete' => $active && $allDone && $gate->allows('manage', $assignment),
-                'regenerate_letter' => $assignment->status !== AssignmentStatus::Cancelled && $gate->allows('regenerateLetter', $assignment),
+                'regenerate_letter' => $letter !== null && $assignment->status !== AssignmentStatus::Cancelled && $gate->allows('regenerateLetter', $assignment),
                 'attach' => $gate->allows('attachFiles', $assignment),
                 'comment' => $gate->allows('comment', $assignment),
                 'view_request' => $assignment->request !== null && $gate->allows('view', $assignment->request),

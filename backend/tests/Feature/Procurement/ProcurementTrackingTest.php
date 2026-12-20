@@ -42,6 +42,7 @@ class ProcurementTrackingTest extends TestCase
             ->assertOk()->assertJsonPath('data.can.accept', true)->assertJsonPath('data.can.manage', false);
 
         $this->actingAs($this->sscUser)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", [
+            'letter_verified' => true,
             'responsible_id' => $this->sscUser->id,
             'comment' => 'Ishga olindi',
         ])->assertOk()
@@ -67,7 +68,7 @@ class ProcurementTrackingTest extends TestCase
         $this->assertTrue(ActivityLog::query()->where('action', 'procurement_assignment.accepted')->where('comment', 'Ishga olindi')->exists());
 
         // Takroriy qabul — 409, navbat bo‘shadi
-        $this->actingAs($this->sscUser)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", ['responsible_id' => $this->sscUser->id])
+        $this->actingAs($this->sscUser)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", ['letter_verified' => true, 'responsible_id' => $this->sscUser->id])
             ->assertStatus(409)->assertJsonPath('code', 'conflict');
         $this->actingAs($this->sscUser)->getJson('/api/v1/nav-counts')->assertJsonPath('data.procurement', 0);
 
@@ -83,16 +84,16 @@ class ProcurementTrackingTest extends TestCase
 
         $this->actingAs($outsider)->getJson("/api/v1/procurement-assignments/{$assignment->id}")->assertForbidden();
         $this->actingAs($outsider)->getJson('/api/v1/procurement-assignments')->assertOk()->assertJsonCount(0, 'data');
-        $this->actingAs($outsider)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", ['responsible_id' => $outsider->id])->assertForbidden();
+        $this->actingAs($outsider)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", ['letter_verified' => true, 'responsible_id' => $outsider->id])->assertForbidden();
         $this->actingAs($outsider)->getJson("/api/v1/ssc-users?organization_id={$this->ssc->id}")->assertForbidden();
-        $this->actingAs($this->procurement)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", ['responsible_id' => $this->sscUser->id])->assertForbidden();
+        $this->actingAs($this->procurement)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", ['letter_verified' => true, 'responsible_id' => $this->sscUser->id])->assertForbidden();
 
         // Mas’ul — faqat shu SSC xarid mutaxassisi (barcha huquqli administrator ham emas)
         $admin = $this->userWithRole('super_admin', ['organization_id' => $this->org->id]);
         $this->actingAs($this->sscUser)->getJson("/api/v1/ssc-users?organization_id={$this->ssc->id}")
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonMissing(['id' => $admin->id]);
         foreach ([$this->staff->id, $outsider->id, $admin->id] as $wrong) {
-            $this->actingAs($this->sscUser)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", ['responsible_id' => $wrong])
+            $this->actingAs($this->sscUser)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", ['letter_verified' => true, 'responsible_id' => $wrong])
                 ->assertUnprocessable()->assertJsonValidationErrors('responsible_id');
         }
         $this->assertSame('new', $assignment->fresh()->status->value);
@@ -313,7 +314,7 @@ class ProcurementTrackingTest extends TestCase
     private function accepted(): array
     {
         [$request, $assignment] = $this->sentToSsc();
-        $this->actingAs($this->sscUser)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", ['responsible_id' => $this->sscUser->id])->assertOk();
+        $this->actingAs($this->sscUser)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", ['letter_verified' => true, 'responsible_id' => $this->sscUser->id])->assertOk();
 
         return [$request->fresh(), $assignment->fresh()];
     }

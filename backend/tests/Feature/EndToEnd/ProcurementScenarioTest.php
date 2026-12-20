@@ -173,7 +173,7 @@ class ProcurementScenarioTest extends TestCase
         $this->assertSame(['0.000', '0.000'], [(string) $balance->quantity, (string) $balance->reserved_quantity]);
 
         // 12. SSC qabul qiladi va mas’ul biriktiradi
-        $this->actingAs($this->sscSpecialist)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", ['responsible_id' => $this->sscSpecialist->id])
+        $this->actingAs($this->sscSpecialist)->postJson("/api/v1/procurement-assignments/{$assignment->id}/accept", ['letter_verified' => true, 'responsible_id' => $this->sscSpecialist->id])
             ->assertOk()->assertJsonPath('data.status', 'accepted');
         $this->actingAs($this->staff)->getJson("/api/v1/purchase-requests/{$requestId}")->assertJsonPath('data.status', 'accepted_by_ssc');
         // Ro‘yxat (topshirig‘i bor so‘rov bilan) — topshiriq raqami va xat sanasi ko‘rinadi

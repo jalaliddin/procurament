@@ -88,6 +88,7 @@ Route::prefix('v1')->group(function () {
         Route::get('procurement-assignments', [V1\ProcurementAssignmentController::class, 'index']);
         Route::get('procurement-assignments/{procurement_assignment}', [V1\ProcurementAssignmentController::class, 'show']);
         Route::post('procurement-assignments/{procurement_assignment}/accept', [V1\ProcurementAssignmentController::class, 'accept']);
+        Route::post('procurement-assignments/{procurement_assignment}/return', [V1\ProcurementAssignmentController::class, 'returnToDepartment']);
         Route::put('procurement-assignments/{procurement_assignment}/responsible', [V1\ProcurementAssignmentController::class, 'responsible']);
         Route::post('procurement-assignments/{procurement_assignment}/complete', [V1\ProcurementAssignmentController::class, 'complete']);
         Route::get('procurement-assignments/{procurement_assignment}/letter', [V1\ProcurementAssignmentController::class, 'letter']);

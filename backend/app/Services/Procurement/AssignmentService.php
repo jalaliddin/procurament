@@ -114,13 +114,40 @@ class AssignmentService
                 'old_status' => AssignmentStatus::New->value,
                 'new_status' => AssignmentStatus::Accepted->value,
                 'comment' => $this->clean($comment),
-                'properties' => ['responsible' => User::query()->whereKey($responsibleId)->value('name'), 'stages' => $count],
+                'properties' => ['responsible' => User::query()->whereKey($responsibleId)->value('name'), 'stages' => $count, 'letter_verified' => true],
             ]);
             $this->workflow->systemTransition($request, 'accept', $user, ['comment' => $this->clean($comment)]);
             $fresh = $assignment->refresh();
             DB::afterCommit(fn () => $this->notifications->responsibleAssigned($fresh, $user));
 
             return $fresh;
+        });
+    }
+
+    /**
+     * SSC EDO xati so‘rovga mos kelmasa, topshiriqni bo‘limga qaytaradi: topshiriq bekor qilinadi, so‘rov
+     * «xaridlar bo‘limi kelishdi» holatiga qaytadi. Qayta yuborilganda o‘sha topshiriq qayta ochiladi.
+     */
+    public function returnToDepartment(ProcurementAssignment $assignment, string $comment, User $user): ProcurementAssignment
+    {
+        return DB::transaction(function () use ($assignment, $comment, $user) {
+            [$request, $assignment] = $this->lock($assignment);
+            if ($assignment->status !== AssignmentStatus::New) {
+                throw new ConflictException(__('Topshiriq allaqachon qabul qilingan yoki bekor qilingan. Sahifani yangilang.'));
+            }
+
+            $assignment->update(['status' => AssignmentStatus::Cancelled]);
+            $this->logger->log('procurement_assignment.returned', $assignment, [
+                'context' => $request,
+                'causer' => $user,
+                'old_status' => AssignmentStatus::New->value,
+                'new_status' => AssignmentStatus::Cancelled->value,
+                'comment' => $comment,
+                'properties' => ['number' => $assignment->number, 'letter_number' => $assignment->letter_number],
+            ]);
+            $this->workflow->systemTransition($request, 'return_from_ssc', $user, ['comment' => $comment]);
+
+            return $assignment->refresh();
         });
     }
 
@@ -196,6 +223,9 @@ class AssignmentService
             [, $assignment] = $this->lock($assignment);
             if ($assignment->status === AssignmentStatus::Cancelled) {
                 throw new BusinessRuleException(__('Bekor qilingan topshiriq xatini qayta yaratib bo‘lmaydi.'), [], 'assignment_cancelled');
+            }
+            if ($this->letters->current($assignment) === null) {
+                throw new BusinessRuleException(__('Bu topshiriq EDO xati bilan yuborilgan — tizim xatini yaratib bo‘lmaydi.'), [], 'no_system_letter');
             }
             $this->letters->generate($assignment, $user);
         });
