@@ -54,7 +54,7 @@ final class StockText
         }
 
         if ($code !== null && $code !== '') {
-            $lowerCode = mb_strtolower($code, 'UTF-8');
+            $lowerCode = self::normalize($code);
             foreach ($queryTokens as $token) {
                 if ($token === $lowerCode) {
                     return 1.0;

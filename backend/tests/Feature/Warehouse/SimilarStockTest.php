@@ -95,4 +95,10 @@ class SimilarStockTest extends TestCase
         $this->actingAs($this->staff)->getJson($this->url().'?q='.urlencode('  ,, '))->assertOk()
             ->assertJsonPath('data.results', []);
     }
+
+    public function test_query_string_is_validated(): void
+    {
+        $this->actingAs($this->staff)->getJson($this->url().'?q[]=x')->assertUnprocessable()->assertJsonValidationErrors('q');
+        $this->actingAs($this->staff)->getJson($this->url().'?q='.str_repeat('a', 256))->assertUnprocessable()->assertJsonValidationErrors('q');
+    }
 }

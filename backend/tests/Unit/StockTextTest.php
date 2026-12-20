@@ -26,4 +26,9 @@ class StockTextTest extends TestCase
         $this->assertSame(1.0, StockText::score('72561', 'Вал зарядный для H P LJ 1005', '72561'));
         $this->assertSame(0.0, StockText::score('  ,, - ', 'Тонер HP 1010'));
     }
+
+    public function test_code_is_normalized_like_the_query(): void
+    {
+        $this->assertSame(1.0, StockText::score('abc', 'Что-то другое', 'АВС'));
+    }
 }

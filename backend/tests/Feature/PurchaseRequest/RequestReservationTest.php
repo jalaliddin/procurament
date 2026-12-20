@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\PurchaseRequest;
 
+use App\Models\CatalogItem;
 use App\Models\StockBalance;
 use App\Models\StockReservation;
+use App\Models\Unit;
 use App\Models\Warehouse;
 use App\Services\Stock\StockService;
 use Tests\Concerns\PurchasingFixtures;
@@ -109,5 +111,61 @@ class RequestReservationTest extends TestCase
         $this->assertSame('0.000', (string) $this->balance()->reserved_quantity);
         $this->assertSame('5.000', (string) $this->balance()->quantity);
         $this->assertSame('0.000', (string) $item->fresh()->reserved_quantity);
+    }
+
+    private function nonCatalogLine(): array
+    {
+        $plan = $this->approvedPlan([['20', '1000.00']]);
+        $request = $this->makeRequest($plan, [[$this->planItem($plan), '20']]);
+        $item = $request->items()->firstOrFail();
+        $item->update(['catalog_item_id' => null, 'unit_id' => $this->unit->id]);
+
+        return [$request, $item, "/api/v1/purchase-requests/{$request->id}/items/{$item->id}/reserve"];
+    }
+
+    private function receiveSimilar(array $attrs, string $qty = '15'): CatalogItem
+    {
+        $similar = CatalogItem::factory()->create($attrs + ['name' => 'O‘xshash TMB']);
+        $manager = $this->userWithRole('ssc_warehouse_manager', ['organization_id' => $this->ssc->id]);
+        app(StockService::class)->receipt($this->warehouse, $similar, $qty, '1000', $manager);
+
+        return $similar;
+    }
+
+    public function test_reserve_similar_stock_item_for_non_catalog_line(): void
+    {
+        [, $item, $url] = $this->nonCatalogLine();
+        $similar = $this->receiveSimilar(['unit_id' => $this->unit->id]);
+
+        $this->actingAs($this->staff)->postJson($url, [
+            'warehouse_id' => $this->warehouse->id, 'catalog_item_id' => $similar->id, 'quantity' => '10', 'match_confirmed' => true,
+        ])->assertCreated()->assertJsonPath('data.status', 'active');
+
+        $reservation = StockReservation::query()->where('purchase_request_item_id', $item->id)->firstOrFail();
+        $this->assertSame($similar->id, $reservation->catalog_item_id);
+        $item->refresh();
+        $this->assertSame('10.000', (string) $item->reserved_quantity);
+        $this->assertSame('10.000', (string) $item->purchase_quantity);
+        $balance = StockBalance::query()->where('warehouse_id', $this->warehouse->id)->where('catalog_item_id', $similar->id)->firstOrFail();
+        $this->assertSame('10.000', (string) $balance->reserved_quantity);
+    }
+
+    public function test_reserve_similar_rejects_different_unit(): void
+    {
+        [, , $url] = $this->nonCatalogLine();
+        $similar = $this->receiveSimilar(['unit_id' => Unit::factory()->create()->id]);
+
+        $this->actingAs($this->staff)->postJson($url, [
+            'warehouse_id' => $this->warehouse->id, 'catalog_item_id' => $similar->id, 'quantity' => '10', 'match_confirmed' => true,
+        ])->assertUnprocessable()->assertJsonPath('code', 'unit_mismatch');
+    }
+
+    public function test_non_catalog_line_without_chosen_stock_item_still_fails(): void
+    {
+        [, , $url] = $this->nonCatalogLine();
+
+        $this->actingAs($this->staff)->postJson($url, [
+            'warehouse_id' => $this->warehouse->id, 'quantity' => '10', 'match_confirmed' => true,
+        ])->assertUnprocessable()->assertJsonPath('code', 'not_catalog_item');
     }
 }

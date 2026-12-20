@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PurchaseRequest\ReserveRequest;
 use App\Http\Resources\StockReservationResource;
+use App\Models\CatalogItem;
 use App\Models\PurchaseRequest;
 use App\Models\PurchaseRequestItem;
 use App\Models\Warehouse;
@@ -29,6 +30,7 @@ class PurchaseRequestStockController extends Controller
     public function similar(Request $request, PurchaseRequest $purchaseRequest, PurchaseRequestItem $item, SimilarStockFinder $finder): JsonResponse
     {
         $this->authorize('stockCheck', $purchaseRequest);
+        $request->validate(['q' => ['nullable', 'string', 'max:255']]);
 
         $query = trim((string) $request->query('q', ''));
         if ($query === '') {
@@ -47,7 +49,7 @@ class PurchaseRequestStockController extends Controller
         $warehouse = Warehouse::query()->findOrFail($data['warehouse_id']);
         $item->setRelation('request', $purchaseRequest);
 
-        $reservation = $this->requests->reserve($item, $warehouse, (string) $data['quantity'], (bool) $data['match_confirmed'], $request->user());
+        $reservation = $this->requests->reserve($item, $warehouse, (string) $data['quantity'], (bool) $data['match_confirmed'], $request->user(), isset($data['catalog_item_id']) ? CatalogItem::query()->findOrFail($data['catalog_item_id']) : null);
 
         return response()->json([
             'message' => __('Ombordan band qilindi'),

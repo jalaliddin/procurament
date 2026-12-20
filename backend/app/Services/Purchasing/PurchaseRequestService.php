@@ -6,6 +6,7 @@ use App\Enums\PurchaseRequestStatus;
 use App\Exceptions\BusinessRuleException;
 use App\Models\AnnualPlan;
 use App\Models\AnnualPlanItem;
+use App\Models\CatalogItem;
 use App\Models\PurchaseRequest;
 use App\Models\PurchaseRequestItem;
 use App\Models\StockBalance;
@@ -298,15 +299,19 @@ class PurchaseRequestService
     }
 
     /** Ombordan rezerv: faqat tahrirlanadigan so‘rovda, moslik tasdiqlangandan keyin (C3, C5). */
-    public function reserve(PurchaseRequestItem $item, Warehouse $warehouse, string $quantity, bool $matchConfirmed, User $user): StockReservation
+    public function reserve(PurchaseRequestItem $item, Warehouse $warehouse, string $quantity, bool $matchConfirmed, User $user, ?CatalogItem $stockItem = null): StockReservation
     {
-        return DB::transaction(function () use ($item, $warehouse, $quantity, $matchConfirmed, $user) {
+        return DB::transaction(function () use ($item, $warehouse, $quantity, $matchConfirmed, $user, $stockItem) {
             $request = $this->lockEditable($item->request);
             /** @var PurchaseRequestItem $item */
             $item = PurchaseRequestItem::query()->whereKey($item->id)->lockForUpdate()->firstOrFail();
 
-            if (! $item->catalog_item_id) {
-                throw new BusinessRuleException(__('Katalogda yo‘q band uchun ombordan rezerv qilib bo‘lmaydi.'), [], 'not_catalog_item');
+            $target = $stockItem ?? $item->catalogItem;
+            if (! $target) {
+                throw new BusinessRuleException(__('Ombordan rezerv qilish uchun ombordagi TMBni tanlang.'), [], 'not_catalog_item');
+            }
+            if ($stockItem && $stockItem->unit_id !== $item->unit_id) {
+                throw new BusinessRuleException(__('Tanlangan TMB o‘lchov birligi so‘rovdagidan farq qiladi.'), [], 'unit_mismatch');
             }
             if (! $matchConfirmed) {
                 throw ValidationException::withMessages(['match_confirmed' => __('Ombordagi tovar texnik xususiyatlari so‘rovga mos kelishini tasdiqlang.')]);
@@ -317,16 +322,20 @@ class PurchaseRequestService
                 throw ValidationException::withMessages(['quantity' => __('Rezerv miqdori 0 dan katta va ehtiyojning qolgan qismidan (:qty) oshmasligi kerak.', ['qty' => $free])]);
             }
 
-            $reservation = $this->stock->reserve($warehouse, $item->catalogItem, $quantity, $item, $user);
+            $reservation = $this->stock->reserve($warehouse, $target, $quantity, $item, $user);
 
             $item->stock_match_confirmed = true;
             $this->syncReserved($item);
             $this->recalculate($request);
 
+            $properties = ['item' => $item->name, 'warehouse' => $warehouse->name, 'quantity' => $quantity];
+            if ($target->id !== $item->catalog_item_id) {
+                $properties['stock_item'] = $target->name;
+            }
             $this->logger->log('purchase_request.reserved', $reservation, [
                 'context' => $request,
                 'causer' => $user,
-                'properties' => ['item' => $item->name, 'warehouse' => $warehouse->name, 'quantity' => $quantity],
+                'properties' => $properties,
             ]);
 
             return $reservation;
