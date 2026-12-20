@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Alert, Badge, Button, Group, Menu, Modal, Paper, Progress, SimpleGrid, Stack, Tabs, Text, Textarea, Tooltip } from '@mantine/core';
-import { IconCheck, IconDots, IconExternalLink, IconFileTypePdf, IconInfoCircle, IconRefresh, IconUserCheck, IconUserShare, IconBan } from '@tabler/icons-react';
+import { Alert, Badge, Button, Checkbox, Group, Menu, Modal, Paper, Progress, SimpleGrid, Stack, Tabs, Text, Textarea, Tooltip } from '@mantine/core';
+import { IconCheck, IconDots, IconExternalLink, IconFileTypePdf, IconInfoCircle, IconRefresh, IconUserCheck, IconUserShare, IconBan, IconArrowBackUp } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { api, openFile, toApiError } from '@/api/client';
 import { PageHeader } from '@/components/PageHeader';
 import { ErrorState, ForbiddenState, NotFoundState, PageLoader } from '@/components/states';
+import { EdoLetterCard } from '@/components/documents/EdoLetterCard';
 import { AttachmentsPanel } from '@/components/documents/AttachmentsPanel';
 import { CommentsPanel } from '@/components/documents/CommentsPanel';
 import { TimelinePanel } from '@/components/documents/TimelinePanel';
@@ -25,7 +26,7 @@ export function ProcurementAssignmentDetailPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') ?? 'stages';
-  const [modal, setModal] = useState<'accept' | 'responsible' | 'complete' | null>(null);
+  const [modal, setModal] = useState<'accept' | 'responsible' | 'complete' | 'return' | null>(null);
 
   const query = useQuery({
     queryKey: ['procurement-assignment', id],
@@ -60,6 +61,7 @@ export function ProcurementAssignmentDetailPage() {
         actions={
           <Group gap="xs">
             {can?.accept && <Button leftSection={<IconUserCheck size={16} />} onClick={() => setModal('accept')}>{t('procurement.accept')}</Button>}
+            {can?.return && <Button color="orange" variant="light" leftSection={<IconArrowBackUp size={16} />} onClick={() => setModal('return')}>{t('procurement.return')}</Button>}
             {can?.manage && (
               <Tooltip label={t('procurement.completeBlocked')} disabled={can.complete} multiline w={260}>
                 <Button color="green" leftSection={<IconCheck size={16} />} disabled={!can.complete} onClick={() => setModal('complete')}>{t('procurement.complete')}</Button>
@@ -98,6 +100,8 @@ export function ProcurementAssignmentDetailPage() {
 
       {a.status === 'new' && <Alert color="grape" icon={<IconInfoCircle />} mb="md">{t('procurement.newAlert')}</Alert>}
       {a.status === 'cancelled' && <Alert color="gray" icon={<IconBan />} mb="md">{t('procurement.cancelledAlert')}</Alert>}
+
+      {a.edo_letter && <EdoLetterCard letter={a.edo_letter} />}
 
       <Paper p="md" mb="md">
         <SimpleGrid cols={{ base: 2, sm: 3, lg: 5 }} spacing="md">
@@ -144,6 +148,7 @@ export function ProcurementAssignmentDetailPage() {
 
       {modal === 'accept' && <ResponsibleModal assignment={a} mode="accept" onClose={() => setModal(null)} onDone={refresh} />}
       {modal === 'responsible' && <ResponsibleModal assignment={a} mode="responsible" onClose={() => setModal(null)} onDone={refresh} />}
+      {modal === 'return' && <ReturnModal assignment={a} onClose={() => setModal(null)} onDone={refresh} />}
       {modal === 'complete' && <CompleteModal assignment={a} onClose={() => setModal(null)} onDone={refresh} />}
     </>
   );
@@ -162,11 +167,12 @@ function ResponsibleModal({ assignment, mode, onClose, onDone }: { assignment: P
   const { t } = useTranslation();
   const [responsible, setResponsible] = useState<number | null>(mode === 'responsible' ? assignment.responsible?.id ?? null : null);
   const [comment, setComment] = useState('');
+  const [verified, setVerified] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const save = useMutation({
     mutationFn: () => mode === 'accept'
-      ? api.post(`/procurement-assignments/${assignment.id}/accept`, { responsible_id: responsible, comment: comment || null })
-      : api.put(`/procurement-assignments/${assignment.id}/responsible`, { responsible_id: responsible, comment: comment || null }),
+      ? api.post<unknown>(`/procurement-assignments/${assignment.id}/accept`, { responsible_id: responsible, letter_verified: true, comment: comment || null })
+      : api.put<unknown>(`/procurement-assignments/${assignment.id}/responsible`, { responsible_id: responsible, comment: comment || null }),
     onSuccess: () => {
       notifySuccess(mode === 'accept' ? t('procurement.accepted') : t('procurement.responsibleChanged'));
       onDone();
@@ -189,9 +195,12 @@ function ResponsibleModal({ assignment, mode, onClose, onDone }: { assignment: P
         <Text size="sm" c="dimmed">{mode === 'accept' ? t('procurement.acceptHint') : t('procurement.changeResponsibleHint')}</Text>
         <ResponsibleSelect organizationId={assignment.ssc_organization?.id} value={responsible} onChange={setResponsible} error={errors.responsible_id} required />
         <Textarea label={t('common.comment')} autosize minRows={2} maxLength={2000} value={comment} onChange={(e) => setComment(e.currentTarget.value)} error={errors.comment} />
+        {mode === 'accept' && (
+          <Checkbox label={t('procurement.letterVerified')} checked={verified} onChange={(e) => setVerified(e.currentTarget.checked)} error={errors.letter_verified} />
+        )}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!responsible}>
+          <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!responsible || (mode === 'accept' && !verified)}>
             {mode === 'accept' ? t('procurement.accept') : t('common.save')}
           </Button>
         </Group>
@@ -216,6 +225,37 @@ function CompleteModal({ assignment, onClose, onDone }: { assignment: Procuremen
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
           <Button color="green" onClick={() => save.mutate()} loading={save.isPending}>{t('procurement.complete')}</Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
+
+function ReturnModal({ assignment, onClose, onDone }: { assignment: ProcurementAssignment; onClose: () => void; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [comment, setComment] = useState('');
+  const [error, setError] = useState<string>();
+  const save = useMutation({
+    mutationFn: () => api.post(`/procurement-assignments/${assignment.id}/return`, { comment: comment.trim() }),
+    onSuccess: () => { notifySuccess(t('procurement.returned')); onDone(); onClose(); },
+    onError: (e) => {
+      const err = toApiError(e);
+      if (err.status === 422 && err.errors.comment) {
+        setError(err.errors.comment[0]);
+      } else {
+        notifyError(err);
+        if (err.status === 409) { onDone(); onClose(); }
+      }
+    },
+  });
+  return (
+    <Modal opened onClose={onClose} title={t('procurement.returnTitle')} centered>
+      <Stack>
+        <Text size="sm" c="dimmed">{t('procurement.returnHint')}</Text>
+        <Textarea label={t('common.comment')} withAsterisk autosize minRows={3} maxLength={2000} value={comment} onChange={(e) => setComment(e.currentTarget.value)} error={error} />
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button color="orange" onClick={() => save.mutate()} loading={save.isPending} disabled={!comment.trim()}>{t('procurement.return')}</Button>
         </Group>
       </Stack>
     </Modal>

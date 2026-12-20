@@ -635,8 +635,10 @@ export interface ProcurementAssignment {
   };
   stages?: ProcurementStage[];
   letter?: { id: number; title: string; version: number; download_url: string; created_at: string } | null;
+  edo_letter?: EdoLetter | null;
   can?: {
     accept: boolean;
+    return: boolean;
     change_responsible: boolean;
     manage: boolean;
     complete: boolean;
