@@ -14,6 +14,7 @@ use App\Services\Export\AnnualPlanExport;
 use App\Services\Import\AnnualPlanItemsImporter;
 use App\Services\Planning\AnnualPlanService;
 use App\Services\Workflow\WorkflowService;
+use App\Support\Excel\PlanForm;
 use App\Support\Excel\Xlsx;
 use App\Support\ListQuery;
 use Illuminate\Http\JsonResponse;
@@ -110,20 +111,22 @@ class AnnualPlanController extends Controller
         return new AnnualPlanVersionResource($annualPlan->versions()->with('approver:id,name')->where('version', $version)->firstOrFail());
     }
 
-    public function export(AnnualPlan $annualPlan, AnnualPlanExport $export): StreamedResponse
+    /** ?variant=mtr (TMB, standart) yoki services (ish va xizmatlar) — bo‘limlar shaklida */
+    public function export(Request $request, AnnualPlan $annualPlan, AnnualPlanExport $export): StreamedResponse
     {
         $this->authorize('view', $annualPlan);
+        $variant = $request->validate(['variant' => ['nullable', Rule::in(PlanForm::VARIANTS)]])['variant'] ?? PlanForm::MTR;
 
-        return $export->download($annualPlan);
+        return $export->download($annualPlan, $variant);
     }
 
     /** ?variant=mtr (TMB, standart) yoki services (ish va xizmatlar) */
     public function importTemplate(Request $request, AnnualPlanItemsImporter $importer): StreamedResponse
     {
         $this->authorize('create', AnnualPlan::class);
-        $variant = $request->validate(['variant' => ['nullable', Rule::in(['mtr', 'services'])]])['variant'] ?? 'mtr';
+        $variant = $request->validate(['variant' => ['nullable', Rule::in(PlanForm::VARIANTS)]])['variant'] ?? PlanForm::MTR;
 
-        return Xlsx::download($importer->templateFor($variant), $variant === 'services' ? 'talabnoma-xizmatlar-shablon.xlsx' : 'talabnoma-mtr-shablon.xlsx');
+        return Xlsx::download($importer->templateFor($variant), $variant === PlanForm::SERVICES ? 'talabnoma-xizmatlar-shablon.xlsx' : 'talabnoma-mtr-shablon.xlsx');
     }
 
     private function detail(AnnualPlan $plan, Request $request): AnnualPlanResource

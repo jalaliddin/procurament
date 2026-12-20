@@ -67,9 +67,14 @@ export function AnnualPlanDetailPage() {
                 <Button variant="default" px="xs" aria-label={t('common.actions')}><IconDots size={18} /></Button>
               </Menu.Target>
               <Menu.Dropdown>
-                <Menu.Item leftSection={<IconDownload size={16} />} onClick={() => void downloadFile(`/annual-plans/${plan.id}/export`, undefined, 'talabnoma.xlsx').catch(notifyError)}>
-                  {t('plans.exportExcel')}
-                </Menu.Item>
+                <Menu.Label>{t('plans.exportExcel')}</Menu.Label>
+                {(['mtr', 'services'] as const).map((variant) => (
+                  <Menu.Item key={variant} leftSection={<IconDownload size={16} />}
+                    onClick={() => void downloadFile(`/annual-plans/${plan.id}/export`, { variant }, `talabnoma-${variant}.xlsx`).catch(notifyError)}>
+                    {t(variant === 'mtr' ? 'plans.exportMtr' : 'plans.exportServices')}
+                  </Menu.Item>
+                ))}
+                {(plan.can?.update || plan.can?.delete) && <Menu.Divider />}
                 {plan.can?.update && <Menu.Item leftSection={<IconEdit size={16} />} onClick={() => setEditingTitle(true)}>{t('plans.editTitle')}</Menu.Item>}
                 {plan.can?.delete && (
                   <Menu.Item color="red" leftSection={<IconTrash size={16} />} onClick={() => confirmAction({

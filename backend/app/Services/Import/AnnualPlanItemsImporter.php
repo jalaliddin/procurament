@@ -14,14 +14,13 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\Audit\ActivityLogger;
 use App\Services\Planning\AnnualPlanService;
+use App\Support\Excel\PlanForm;
 use App\Support\Excel\Xlsx;
 use App\Support\Money;
 use App\Support\StandardUnits;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
-use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Style\Alignment;
 
 class AnnualPlanItemsImporter implements Importer
 {
@@ -90,7 +89,7 @@ class AnnualPlanItemsImporter implements Importer
             'execution_local' => ['label' => 'Mahalliy pudratchilar', 'aliases' => ['Местными подрядчиками']],
             'execution_foreign' => ['label' => 'Xorijiy kompaniyalar', 'aliases' => ['Привлечение иностранных компаний']],
             'object_name' => ['label' => 'Obyekt', 'aliases' => ['На какой объект', 'Объект']],
-            'expected_month' => ['label' => 'Kutilayotgan oy', 'aliases' => ['Oy', 'Xarid oyi', 'Muddat', 'Month']],
+            'expected_month' => ['label' => 'Kutilayotgan oy', 'aliases' => ['Oy', 'Xarid oyi', 'Muddat', 'Month', 'Ожидаемый месяц', 'Месяц']],
             'justification' => ['label' => 'Asoslash', 'aliases' => ['Asos', 'Izoh', 'Zarurat', 'Обоснование']],
             'note' => ['label' => 'Qo‘shimcha izoh', 'aliases' => ['Примечание']],
             'contract_number' => ['label' => 'Shartnoma raqami', 'aliases' => ['Контракт номер', 'Номер контракта', 'Номер договора']],
@@ -432,58 +431,14 @@ class AnnualPlanItemsImporter implements Importer
      */
     public function templateFor(string $variant): Spreadsheet
     {
-        $services = $variant === 'services';
-        [$spreadsheet, $sheet] = Xlsx::create($services ? 'Услуги' : 'МТР');
-
-        // [sarlavha, kenglik, format, pastki sarlavhalar (birlashtirilgan guruh uchun)]
-        $columns = $services ? [
-            ['№', 5], ['Подразделение', 18], ['Департамент', 18], ['Наименование работ, услуг (кроме СМР)', 40], ['Вид валюты', 9],
-            ['Ориентировочная стоимость работ, услуг', 18, 'money'], ['Исполненная стоимость работ, услуг', 18, 'money'],
-            ['Возможность проведения работ, услуг', 18, 'money', ['Собственными силами', 'Местными подрядчиками', 'Привлечение иностранных компаний']],
-            ['Объект', 28], ['Обоснование', 28], ['Примечание', 20], ['Номер заявки', 12], ['Контракт номер', 18], ['Тип заявки', 11], ['Год', 8],
-        ] : [
-            ['№', 5], ['Подразделение', 18], ['Департамент', 18], ['Наименование МТР', 32], ['Технические данные', 40], ['Ед. Изм.', 8],
-            ['Заявленное Кол-во', 11, 'qty'], ['Исполненное Кол-во', 11, 'qty'], ['Вид валюты контракта', 9], ['Цена за единицу', 16, 'money'],
-            ['1-квартал', 12, 'qty', ['Кол-во', 'Сумма']], ['2-квартал', 12, 'qty', ['Кол-во', 'Сумма']],
-            ['3-квартал', 12, 'qty', ['Кол-во', 'Сумма']], ['4-квартал', 12, 'qty', ['Кол-во', 'Сумма']],
-            ['На какой объект', 28], ['Примечание', 20], ['Номер заявки', 12], ['Контракт номер', 18], ['Тип заявки', 11], ['Год', 8],
-        ];
-
-        $col = 1;
-        foreach ($columns as $column) {
-            [$label, $width] = $column;
-            $subs = $column[3] ?? [];
-            $first = Coordinate::stringFromColumnIndex($col);
-            $sheet->setCellValue("{$first}2", $label);
-            if ($subs) {
-                $last = Coordinate::stringFromColumnIndex($col + count($subs) - 1);
-                $sheet->mergeCells("{$first}2:{$last}2");
-                foreach ($subs as $i => $sub) {
-                    $letter = Coordinate::stringFromColumnIndex($col + $i);
-                    $sheet->setCellValue("{$letter}3", $sub);
-                    $sheet->getColumnDimension($letter)->setWidth($width);
-                    $format = $sub === 'Сумма' || $column[2] === 'money' ? Xlsx::MONEY : Xlsx::QTY;
-                    $sheet->getStyle("{$letter}4:{$letter}2000")->getNumberFormat()->setFormatCode($format);
-                }
-                $col += count($subs);
-
-                continue;
+        $services = $variant === PlanForm::SERVICES;
+        [$spreadsheet, $sheet] = Xlsx::create(PlanForm::sheetTitle($variant));
+        foreach (PlanForm::header($sheet, $variant)['columns'] as $column) {
+            if (in_array($column['format'], ['qty', 'money'], true)) {
+                $sheet->getStyle("{$column['letter']}4:{$column['letter']}2000")->getNumberFormat()
+                    ->setFormatCode($column['format'] === 'qty' ? Xlsx::QTY : Xlsx::MONEY);
             }
-            $sheet->mergeCells("{$first}2:{$first}3");
-            $sheet->getColumnDimension($first)->setWidth($width);
-            if (isset($column[2])) {
-                $sheet->getStyle("{$first}4:{$first}2000")->getNumberFormat()->setFormatCode($column[2] === 'qty' ? Xlsx::QTY : Xlsx::MONEY);
-            }
-            $col++;
         }
-        $lastCol = Coordinate::stringFromColumnIndex($col - 1);
-        $sheet->setCellValue('A1', $services ? 'Годовые заявки по Услугам' : 'Годовые МТР заявки');
-        $sheet->mergeCells("A1:{$lastCol}1");
-        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(13);
-        Xlsx::headerStyle($sheet, "A2:{$lastCol}3");
-        $sheet->getStyle("A2:{$lastCol}3")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $sheet->getRowDimension(2)->setRowHeight(42);
-        $sheet->freezePane('A4');
 
         $help = $spreadsheet->createSheet();
         $help->setTitle('Yo‘riqnoma');

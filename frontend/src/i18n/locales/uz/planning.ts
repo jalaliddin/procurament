@@ -20,6 +20,8 @@ export default {
     approvedBy: 'Tasdiqlagan',
     importExcel: 'Excel’dan import',
     exportExcel: 'Excel’ga eksport',
+    exportMtr: 'TMB shakli (МТР)',
+    exportServices: 'Xizmatlar shakli',
     editTitle: 'Sarlavhani o‘zgartirish',
     deleteConfirm: 'Qoralama talabnoma va uning barcha bandlari o‘chiriladi. Davom etasizmi?',
     revisionHint: 'Talabnoma qayta ochilgan: o‘zgarishlar qayta tasdiqlanmaguncha xarid so‘rovlari uchun oxirgi tasdiqlangan limitlar amal qiladi.',

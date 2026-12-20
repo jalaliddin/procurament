@@ -33,6 +33,7 @@ Har bir taxmin keyinchalik buyurtmachi bilan kelishib o‘zgartirilishi mumkin; 
 | B13 | «Исполненное Кол-во / стоимость» — tizimdan **oldin** bajarilgan qism (`executed_before_*`). U limitdan, band qoldig‘idan va hisobotlardagi «foydalanilgan» summadan ayriladi. Faqat miqdor berilsa, summa = miqdor × narx. |
 | B14 | Bajarish usuli («Возможность проведения»: o‘z kuchi / mahalliy pudratchi / xorijiy kompaniya) bitta qatorda faqat bittasi belgilanadi; obyekt, shartnoma raqami va izoh matn sifatida saqlanadi. |
 | B15 | Shakllardagi bandlar katalogga bog‘lanmaydi (`catalog_item_id = NULL`, B6). Shuning uchun bunday band uchun xarid so‘rovida ombor tekshiruvi ishlamaydi — kerak bo‘lsa bandni tahrirlab katalogga bog‘lash mumkin. |
+| B16 | Talabnoma eksporti ham shu ikki shaklda: TMB bandlari — «Годовые МТР заявки», ish va xizmatlar — «Годовые заявки по Услугам» (alohida fayllar, bo‘limlar ham ularni alohida topshiradi). Shaklda yo‘q maydonlar (katalog kodi, asoslash yoki texnik xususiyatlar, kutilayotgan oy) faqat bandlarda to‘ldirilgan bo‘lsa o‘ngda qo‘shimcha ustun bo‘lib chiqadi. Holat, versiya va summalar «Ma’lumot» varag‘ida; bandlar bo‘yicha tasdiqlangan miqdorlar eksportga kirmaydi (ular «Versiyalar» bo‘limida). Xizmat shaklida miqdor yo‘q: «12 oy × 5 mln» kabi band «Ориентировочная стоимость = 60 mln» bo‘lib chiqadi va qayta import qilinsa «1 × xizmat» bo‘ladi (summa saqlanadi). TMB shaklida faqat bajarilgan miqdor bor, bajarilgan summa qayta importda miqdor × narx bo‘lib hisoblanadi. |
 
 ## C. Ombor
 

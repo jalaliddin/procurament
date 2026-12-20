@@ -55,7 +55,7 @@
 | POST/PUT/DELETE | `/annual-plans/{id}/items/{item?}` | faqat tahrirlanadigan statusda; choraklar to‘ldirilsa yig‘indisi `quantity` ga teng bo‘lishi shart (aks holda `422`, maydon `q1_quantity`) | policy |
 | POST | `/annual-plans/{id}/transitions/{action}` | `submit`, `approve`, `return`, `reopen`, `close`; `{comment, expected_status}` — `expected_status` klient ko‘rgan holat; farq qilsa `409 conflict`, joriy holatda o‘tish bo‘lmasa `422 invalid_transition` | workflow |
 | GET | `/annual-plans/{id}/versions`, `/versions/{v}` | tasdiqlangan snapshotlar | view |
-| GET | `/annual-plans/{id}/export` | `.xlsx` | view |
+| GET | `/annual-plans/{id}/export?variant=mtr\|services` | `.xlsx` bo‘limlar shaklida: `mtr` — TMB bandlari «Годовые МТР заявки», `services` — ish va xizmatlar «Годовые заявки по Услугам» (standart — `mtr`); ustunlar shablon bilan bir xil, o‘ngda bandlarda to‘ldirilgan qo‘shimcha maydonlar (`Код`, `Обоснование`/`Технические данные`, `Ожидаемый месяц`); 2-varaq «Ma’lumot» — holat va summalar | view |
 | GET | `/annual-plans/import-template?variant=mtr\|services` | «Годовые МТР заявки» yoki «Годовые заявки по Услугам» shakli `.xlsx` (standart — `mtr`) | auth |
 | GET | `/annual-plans/{id}/available-items` | so‘rov uchun tasdiqlangan bandlar va qolgan limit | view |
 
