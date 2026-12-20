@@ -1,0 +1,670 @@
+/* Landing: ilova palitrasi (korporativ ko‘k) va shrifti. Yagona urg‘u — so‘rovning «yo‘li». */
+.page {
+  --ink: #13294b;
+  --ink-soft: #3d5170;
+  --ink-muted: #5c6f8c;
+  --brand: var(--mantine-color-brand-8);
+  --brand-tint: var(--mantine-color-brand-0);
+  --rule: var(--mantine-color-brand-1);
+  --surface: #f4f7fb;
+  --done: var(--mantine-color-green-8);
+
+  min-height: 100vh;
+  background: #fff;
+  color: var(--ink);
+}
+
+.container {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.faq {
+  max-width: 820px;
+}
+
+/* ---------------------------------------------------------------- header */
+.header {
+  border-bottom: 1px solid var(--rule);
+  background: #fff;
+}
+
+.headerInner {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  min-height: 64px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-right: auto;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.headerNav {
+  display: flex;
+  gap: 24px;
+}
+
+.headerCta {
+  flex-shrink: 0;
+}
+
+.headerNav a {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+
+.headerNav a:hover {
+  color: var(--brand);
+}
+
+.brand:focus-visible,
+.headerNav a:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+/* ---------------------------------------------------------------- hero */
+.hero {
+  padding: 72px 0 88px;
+}
+
+.heroGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 64px;
+  align-items: center;
+}
+
+.h1 {
+  margin: 0;
+  max-width: 21ch;
+  font-size: clamp(2rem, 1.3rem + 2.4vw, 3rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+
+.lead {
+  margin: 24px 0 0;
+  max-width: 54ch;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  margin-top: 36px;
+}
+
+.secondaryLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  color: var(--brand);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.secondaryLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.secondaryLink:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+.note {
+  margin: 16px 0 0;
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+}
+
+/* So‘rov kartochkasi (hero illyustratsiyasi) */
+.card {
+  margin: 0;
+  padding: 24px 24px 20px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 28px 56px -32px rgba(19, 41, 75, 0.45);
+}
+
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+.cardItem {
+  margin: 4px 0 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.cardTag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-tint);
+  color: var(--brand);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.trail {
+  position: relative;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trail::before {
+  content: '';
+  position: absolute;
+  top: 22px;
+  bottom: 22px;
+  left: 11px;
+  width: 2px;
+  background: var(--rule);
+}
+
+.stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  column-gap: 14px;
+  row-gap: 8px;
+  align-items: center;
+  padding: 10px 0;
+  animation: stop-in 420ms ease-out both;
+  animation-delay: calc(var(--i) * 260ms + 150ms);
+}
+
+.dot {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--rule);
+  border-radius: 50%;
+  background: #fff;
+  color: #fff;
+}
+
+.stop[data-status='done'] .dot {
+  border-color: var(--done);
+  background: var(--done);
+}
+
+.stop[data-status='current'] .dot {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 4px var(--brand-tint);
+}
+
+.stop[data-status='current'] .dot::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+.stopName {
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.stop[data-status='todo'] .stopName {
+  color: var(--ink-muted);
+}
+
+.stopState {
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+.stop[data-status='current'] .stopState {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.bar {
+  grid-column: 2 / -1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--brand-tint);
+}
+
+.barFill {
+  display: block;
+  width: calc(5 / 12 * 100%);
+  height: 100%;
+  border-radius: 3px;
+  background: var(--brand);
+  transform-origin: left center;
+  animation: bar-fill 700ms ease-out both;
+  animation-delay: 1050ms;
+}
+
+.cardDue {
+  margin: 12px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+@keyframes stop-in {
+  from {
+    opacity: 0.25;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bar-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* ---------------------------------------------------------------- sections */
+.section {
+  padding: 88px 0;
+  scroll-margin-top: 16px;
+}
+
+.sectionAlt {
+  background: var(--surface);
+}
+
+.h2 {
+  margin: 0;
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.sectionLead {
+  margin: 14px 0 0;
+  max-width: 62ch;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+.h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.text {
+  margin: 8px 0 0;
+  max-width: 68ch;
+  font-size: 0.9875rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+/* Imkoniyatlar */
+.features {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 44px 48px;
+  margin: 48px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.featureIcon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 16px;
+  border-radius: 11px;
+  background: #fff;
+  color: var(--brand);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+/* Ishlash tartibi: bitta uzluksiz yo‘l */
+.route {
+  margin: 56px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 200px 40px minmax(0, 1fr);
+  column-gap: 24px;
+  padding-bottom: 36px;
+}
+
+.step:last-child {
+  padding-bottom: 0;
+}
+
+/* chiziq: marker markazidan keyingi qadam markerigacha */
+.step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 40px;
+  bottom: 0;
+  left: calc(200px + 24px + 19px);
+  width: 2px;
+  background: var(--rule);
+}
+
+.phase {
+  grid-column: 1;
+  margin: 8px 0 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--brand);
+}
+
+.marker {
+  grid-column: 2;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--brand);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--brand);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.step[data-phase-start] .marker {
+  background: var(--brand);
+  color: #fff;
+}
+
+.stepBody {
+  grid-column: 3;
+  padding-top: 8px;
+}
+
+.who {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--brand);
+}
+
+.stagesBox {
+  margin-top: 20px;
+  padding: 20px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.stagesLabel {
+  margin: 0 0 14px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.stages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+
+.stage {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 3px solid var(--mantine-color-brand-2);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.stageNo {
+  min-width: 1.25rem;
+  font-weight: 700;
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rollar */
+.tableWrap {
+  margin-top: 40px;
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.roles {
+  min-width: 560px;
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+}
+
+.roles th {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.roleName {
+  width: 32%;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Savollar */
+.faqControl {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* ---------------------------------------------------------------- footer */
+.footer {
+  padding: 48px 0;
+  border-top: 1px solid var(--rule);
+  background: var(--surface);
+}
+
+.footerInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.footerText {
+  margin: 0;
+  max-width: 60ch;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.copyright {
+  margin: 8px 0 0;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+/* ---------------------------------------------------------------- responsive */
+@media (max-width: 62em) {
+  .headerNav {
+    display: none;
+  }
+
+  .heroGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 48px;
+  }
+
+  .features {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .step {
+    grid-template-columns: 40px minmax(0, 1fr);
+    column-gap: 20px;
+  }
+
+  .step:not(:last-child)::before {
+    left: 19px;
+  }
+
+  .phase {
+    grid-column: 1 / -1;
+    margin: 0 0 14px;
+    line-height: 22px;
+  }
+
+  .marker {
+    grid-column: 1;
+  }
+
+  .stepBody {
+    grid-column: 2;
+  }
+
+  /* faza sarlavhasi (22px + 14px) markerdan yuqorida: chiziq marker ortidan boshlanadi,
+     yangi faza oldidagi qadamda esa sarlavhaga yetmasdan tugaydi */
+  .step[data-phase-start]:not(:last-child)::before {
+    top: calc(22px + 14px + 20px);
+  }
+
+  .step:has(+ .step[data-phase-start])::before {
+    bottom: 20px;
+  }
+
+  .stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 36em) {
+  .container {
+    padding: 0 18px;
+  }
+
+  .hero {
+    padding: 48px 0 64px;
+  }
+
+  .section {
+    padding: 64px 0;
+  }
+
+  .features {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .stages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .footerInner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .headerInner {
+    gap: 16px;
+  }
+
+  .brand {
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+
+  /* Rollar jadvali telefonda: har bir rol — nomi tepada, vazifasi ostida */
+  .roles {
+    min-width: 0;
+  }
+
+  .roles thead {
+    display: none;
+  }
+
+  .roles tr {
+    display: block;
+    padding: 14px 18px;
+  }
+
+  .roles tr + tr {
+    border-top: 1px solid var(--rule);
+  }
+
+  .roles td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .roles td + td {
+    margin-top: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stop,
+  .barFill {
+    animation: none;
+  }
+}

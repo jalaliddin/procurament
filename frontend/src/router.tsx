@@ -1,7 +1,8 @@
-import type { ComponentType, ReactNode } from 'react';
-import { createBrowserRouter, type RouteObject } from 'react-router';
+import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
+import { createBrowserRouter, useLocation, type RouteObject } from 'react-router';
 import { AppLayout } from '@/layout/AppLayout';
 import { RequireAuth, RequirePermission } from '@/auth/guards';
+import { useAuth } from '@/auth/AuthProvider';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundState, PageLoader } from '@/components/states';
 const guard = (any: string[], element: ReactNode) => <RequirePermission any={any}>{element}</RequirePermission>;
@@ -25,18 +26,45 @@ function page(load: () => Promise<PageModule>, name: string, any?: string[]) {
   };
 }
 
+const LandingPage = lazy(() => import('@/pages/landing/LandingPage').then((m) => ({ default: m.LandingPage })));
+// Dashboard komponent darajasida lazy: mehmon bosh sahifada landing’ni ko‘radi va dashboard chunk’i yuklanmaydi.
+const DashboardPage = lazy(() => import('@/pages/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+
+/** Bosh sahifa: tizimga kirmagan foydalanuvchiga — landing, kirganga — ilova. Boshqa sahifalar login talab qiladi. */
+function RootLayout() {
+  const { user, loading } = useAuth();
+  const { pathname } = useLocation();
+  if (!loading && !user && pathname === '/') {
+    return (
+      <Suspense fallback={<PageLoader />}>
+        <LandingPage />
+      </Suspense>
+    );
+  }
+  return (
+    <RequireAuth>
+      <AppLayout />
+    </RequireAuth>
+  );
+}
+
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
+  // Tizim haqida (landing) — hamma uchun ochiq; tizimga kirganlar ham menyudan ochadi
+  { path: '/about', HydrateFallback: PageLoader, ...page(() => import('@/pages/landing/LandingPage'), 'LandingPage') },
   {
     path: '/',
     HydrateFallback: PageLoader,
-    element: (
-      <RequireAuth>
-        <AppLayout />
-      </RequireAuth>
-    ),
+    element: <RootLayout />,
     children: [
-      { index: true, ...page(() => import('@/pages/dashboard/DashboardPage'), 'DashboardPage') },
+      {
+        index: true,
+        element: (
+          <Suspense fallback={<PageLoader />}>
+            <DashboardPage />
+          </Suspense>
+        ),
+      },
       { path: 'organizations', ...page(() => import('@/pages/organizations/OrganizationsPage'), 'OrganizationsPage', ['organizations.view']) },
       { path: 'departments', ...page(() => import('@/pages/organizations/DepartmentsPage'), 'DepartmentsPage', ['departments.view']) },
       { path: 'annual-plans', ...page(() => import('@/pages/annual-plans/AnnualPlansPage'), 'AnnualPlansPage', ['annual_plans.view']) },

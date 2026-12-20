@@ -1,6 +1,6 @@
 import { AppShell, Avatar, Badge, Burger, Group, Menu, NavLink, Progress, ScrollArea, Text, UnstyledButton, Indicator, ActionIcon } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconBell, IconChevronDown, IconLogout, IconUser } from '@tabler/icons-react';
+import { IconBell, IconChevronDown, IconInfoCircle, IconLogout, IconUser } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate, useNavigation } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -121,6 +121,9 @@ export function AppLayout() {
               <Menu.Dropdown>
                 <Menu.Item leftSection={<IconUser size={16} />} component={Link} to="/profile">
                   {t('nav.profile')}
+                </Menu.Item>
+                <Menu.Item leftSection={<IconInfoCircle size={16} />} component={Link} to="/about">
+                  {t('nav.about')}
                 </Menu.Item>
                 <Menu.Divider />
                 <Menu.Item color="red" leftSection={<IconLogout size={16} />} onClick={handleLogout}>

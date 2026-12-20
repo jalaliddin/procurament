@@ -21,6 +21,7 @@ export default {
     settings: 'Tizim sozlamalari',
     audit: 'Audit jurnali',
     profile: 'Profil',
+    about: 'Tizim haqida',
     logout: 'Chiqish',
     imports: 'Import tarixi',
   },

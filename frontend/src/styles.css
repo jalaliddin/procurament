@@ -16,3 +16,11 @@ body {
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+/* Login sahifasidagi «← Tizim haqida» havolasi */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+}
