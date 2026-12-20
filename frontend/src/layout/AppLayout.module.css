@@ -1,0 +1,105 @@
+/* Ilova qobig‘i: to‘q ko‘k sidebar (landing’dagi --ink bilan bir xil), oq header. */
+.navbar {
+  --sidebar-bg: #13294b;
+  --sidebar-text: rgba(255, 255, 255, 0.78);
+  --sidebar-muted: rgba(255, 255, 255, 0.5);
+  --sidebar-rule: rgba(255, 255, 255, 0.1);
+
+  background: var(--sidebar-bg);
+  border-inline-end: 0;
+  color: var(--sidebar-text);
+}
+
+.brand {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--sidebar-rule);
+}
+
+.brandLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: #fff;
+}
+
+.brandName {
+  color: #fff;
+  font-weight: 700;
+  font-size: var(--mantine-font-size-lg);
+  line-height: 1.15;
+}
+
+.brandSub {
+  color: var(--sidebar-muted);
+  font-size: var(--mantine-font-size-xs);
+  line-height: 1.3;
+}
+
+.menu {
+  padding: 12px 10px 16px;
+}
+
+/* NavLink: matn och, hover yengil, faol band yorqin ko‘k */
+.link {
+  --nl-bg: var(--mantine-color-brand-6);
+  --nl-hover: var(--mantine-color-brand-7);
+  --nl-color: #fff;
+
+  color: var(--sidebar-text);
+  border-radius: var(--mantine-radius-md);
+  margin-bottom: 2px;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+/* Faol bandning foni va rangi Mantine’ning --nl-* o‘zgaruvchilaridan; bu qoidalar uni bosib ketmasin */
+.link:not([data-active]):hover {
+  background-color: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+
+.link[data-active] {
+  color: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  font-weight: 600;
+}
+
+/* Fokus halqasi to‘q fonda ko‘rinsin (brand-6 #13294b ustida 3:1 dan past) */
+.navbar :focus-visible {
+  outline-color: #fff;
+}
+
+.linkLabel {
+  font-size: var(--mantine-font-size-sm);
+}
+
+/* Ichki menyu (Ombor, Boshqaruv): chap tomonda ingichka chiziq */
+.children {
+  margin-inline-start: 18px;
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid var(--sidebar-rule);
+}
+
+.chevron {
+  color: var(--sidebar-muted);
+}
+
+/* Badge to‘q fonda ham o‘qilsin */
+.badge {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.link[data-active] .badge {
+  background: #fff;
+  color: var(--mantine-color-brand-8);
+}
+
+.header {
+  background: #fff;
+  border-bottom: 1px solid var(--mantine-color-gray-2);
+}
+
+.main {
+  background: var(--app-surface);
+}

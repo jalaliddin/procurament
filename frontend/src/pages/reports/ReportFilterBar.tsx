@@ -31,6 +31,20 @@ export function defaultFilters(): ReportFilterValues {
   };
 }
 
+/** Har bir filtr boshqaradigan qiymat maydonlari. */
+const FIELD_VALUES: Record<ReportFilterKey, (keyof ReportFilterValues)[]> = {
+  year: ['year'], date_range: ['date_from', 'date_to'], organization: ['organization_id'], department: ['department_id'],
+  category: ['category_id'], status: ['status'], assignment_status: ['assignment_status'],
+  ssc_organization: ['ssc_organization_id'], warehouse: ['warehouse_id'],
+};
+
+/** Faqat berilgan filtrlarni standart holatga qaytaradi (bir sahifada bir nechta panel bo‘lsa, boshqalariga tegmaydi). */
+export function resetFilters(value: ReportFilterValues, fields: ReportFilterKey[]): ReportFilterValues {
+  const defaults = defaultFilters();
+  const keys = fields.flatMap((f) => FIELD_VALUES[f]);
+  return { ...value, ...Object.fromEntries(keys.map((k) => [k, defaults[k]])) };
+}
+
 /** API parametrlari: `year=` (bo‘sh) — barcha yillar; berilmagan filtrlar yuborilmaydi. */
 export function toReportParams(v: ReportFilterValues, fields: ReportFilterKey[]): Record<string, string> {
   const has = (k: ReportFilterKey) => fields.includes(k);
@@ -123,7 +137,7 @@ export function ReportFilterBar({ value, onChange, fields }: {
           value={value.warehouse_id} onChange={(v) => set({ warehouse_id: v })} />
       )}
       {changed && (
-        <Button variant="subtle" color="gray" leftSection={<IconFilterOff size={16} />} onClick={() => onChange(defaultFilters())}>
+        <Button variant="subtle" color="gray" leftSection={<IconFilterOff size={16} />} onClick={() => onChange(resetFilters(value, fields))}>
           {t('common.reset')}
         </Button>
       )}

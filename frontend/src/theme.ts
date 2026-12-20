@@ -15,8 +15,9 @@ export const theme = createTheme({
     Button: { defaultProps: { size: 'sm' } },
     TextInput: { defaultProps: { size: 'sm' } },
     Select: { defaultProps: { size: 'sm', allowDeselect: false, checkIconPosition: 'right' } },
-    Paper: { defaultProps: { withBorder: true, radius: 'md' } },
-    Card: { defaultProps: { withBorder: true, radius: 'md' } },
+    // Kartalar chegarasiz, yengil soyali (sahifa foni --app-surface)
+    Paper: { defaultProps: { withBorder: false, shadow: 'xs', radius: 'lg' } },
+    Card: { defaultProps: { withBorder: false, shadow: 'xs', radius: 'lg' } },
     Modal: { defaultProps: { centered: true, overlayProps: { backgroundOpacity: 0.4 } } },
     Badge: { defaultProps: { variant: 'light', radius: 'sm' } },
   },
