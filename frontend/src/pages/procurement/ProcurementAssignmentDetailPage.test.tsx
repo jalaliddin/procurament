@@ -95,6 +95,34 @@ describe('ProcurementAssignmentDetailPage', () => {
     expect(call.data).toMatchObject({ responsible_id: 9, letter_verified: true });
   });
 
+  it('edo_letter bo‘lmasa checkbox yo‘q va so‘rovga letter_verified ketmaydi', async () => {
+    const api = setup({ edo_letter: null });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Qabul qilish' }));
+    const dialog = await screen.findByRole('dialog');
+    await pickResponsible(user, dialog);
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+    const submit = within(dialog).getByRole('button', { name: 'Qabul qilish' });
+    expect(submit).toBeEnabled();
+    await user.click(submit);
+
+    await waitFor(() => expect(api.called('POST', '/procurement-assignments/5/accept')).toBe(true));
+    const call = api.calls.find((c) => c.url === '/procurement-assignments/5/accept')!;
+    expect(call.data).toMatchObject({ responsible_id: 9 });
+    expect(call.data).not.toHaveProperty('letter_verified');
+  });
+
+  it('SSC qaytargan topshiriqda «so‘rov bekor qilindi» emas, bo‘limga qaytarilgani aytiladi', async () => {
+    setup({ status: 'cancelled', status_label: 'Bekor qilingan', request: { ...base.request, status: 'procurement_agreed' } as ProcurementAssignment['request'] });
+    expect(await screen.findByText(/bo‘limga qaytarilgan/)).toBeInTheDocument();
+    expect(screen.queryByText(/xarid so‘rovi bekor qilindi/)).not.toBeInTheDocument();
+  });
+
+  it('so‘rov ham bekor qilingan bo‘lsa eski matn ko‘rsatiladi', async () => {
+    setup({ status: 'cancelled', status_label: 'Bekor qilingan', request: { ...base.request, status: 'cancelled' } as ProcurementAssignment['request'] });
+    expect(await screen.findByText(/xarid so‘rovi bekor qilindi/)).toBeInTheDocument();
+  });
+
   it('server letter_verified xatosi checkbox ostida ko‘rsatiladi', async () => {
     setup({}, {
       'POST /procurement-assignments/5/accept': { status: 422, data: { message: 'Xato', code: 'validation_failed', errors: { letter_verified: ['EDO xatini tasdiqlang'] } } },

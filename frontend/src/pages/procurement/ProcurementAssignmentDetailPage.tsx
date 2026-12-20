@@ -99,7 +99,7 @@ export function ProcurementAssignmentDetailPage() {
       />
 
       {a.status === 'new' && <Alert color="grape" icon={<IconInfoCircle />} mb="md">{t('procurement.newAlert')}</Alert>}
-      {a.status === 'cancelled' && <Alert color="gray" icon={<IconBan />} mb="md">{t('procurement.cancelledAlert')}</Alert>}
+      {a.status === 'cancelled' && <Alert color="gray" icon={<IconBan />} mb="md">{a.request?.status === 'cancelled' ? t('procurement.cancelledAlert') : t('procurement.returnedAlert')}</Alert>}
 
       {a.edo_letter && <EdoLetterCard letter={a.edo_letter} />}
 
@@ -167,11 +167,12 @@ function ResponsibleModal({ assignment, mode, onClose, onDone }: { assignment: P
   const { t } = useTranslation();
   const [responsible, setResponsible] = useState<number | null>(mode === 'responsible' ? assignment.responsible?.id ?? null : null);
   const [comment, setComment] = useState('');
+  const hasLetter = mode === 'accept' && !!assignment.edo_letter;
   const [verified, setVerified] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const save = useMutation({
     mutationFn: () => mode === 'accept'
-      ? api.post<unknown>(`/procurement-assignments/${assignment.id}/accept`, { responsible_id: responsible, letter_verified: true, comment: comment || null })
+      ? api.post<unknown>(`/procurement-assignments/${assignment.id}/accept`, { responsible_id: responsible, comment: comment || null, ...(hasLetter ? { letter_verified: true } : {}) })
       : api.put<unknown>(`/procurement-assignments/${assignment.id}/responsible`, { responsible_id: responsible, comment: comment || null }),
     onSuccess: () => {
       notifySuccess(mode === 'accept' ? t('procurement.accepted') : t('procurement.responsibleChanged'));
@@ -195,12 +196,12 @@ function ResponsibleModal({ assignment, mode, onClose, onDone }: { assignment: P
         <Text size="sm" c="dimmed">{mode === 'accept' ? t('procurement.acceptHint') : t('procurement.changeResponsibleHint')}</Text>
         <ResponsibleSelect organizationId={assignment.ssc_organization?.id} value={responsible} onChange={setResponsible} error={errors.responsible_id} required />
         <Textarea label={t('common.comment')} autosize minRows={2} maxLength={2000} value={comment} onChange={(e) => setComment(e.currentTarget.value)} error={errors.comment} />
-        {mode === 'accept' && (
+        {hasLetter && (
           <Checkbox label={t('procurement.letterVerified')} checked={verified} onChange={(e) => setVerified(e.currentTarget.checked)} error={errors.letter_verified} />
         )}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!responsible || (mode === 'accept' && !verified)}>
+          <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!responsible || (hasLetter && !verified)}>
             {mode === 'accept' ? t('procurement.accept') : t('common.save')}
           </Button>
         </Group>

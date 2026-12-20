@@ -1,7 +1,7 @@
 export default {
   procurement: {
     title: 'SSC xarid topshiriqlari',
-    description: 'Rahbar tasdiqlagan xarid topshiriqlari, mas’ullar, bosqichlar va muddatlar',
+    description: 'SSCga yuborilgan xarid topshiriqlari, mas’ullar, bosqichlar va muddatlar',
     search: 'Topshiriq, so‘rov raqami, nomi yoki mas’ul bo‘yicha qidirish',
     empty: 'Topshiriqlar topilmadi',
     scopes: { new: 'Yangi (qabul kutmoqda)', active: 'Faol', mine: 'Menga biriktirilgan', overdue: 'Muddati o‘tgan', all: 'Barchasi' },
@@ -53,6 +53,7 @@ export default {
     noStages: 'Bosqichlar hali yo‘q',
     noStagesHint: 'Topshiriq qabul qilinganda bosqichlar shablon asosida yaratiladi.',
     cancelledAlert: 'Topshiriq bekor qilingan — xarid so‘rovi bekor qilindi.',
+    returnedAlert: 'Topshiriq bo‘limga qaytarilgan — EDO xati qayta yuborilishi kutilmoqda.',
     newAlert: 'Topshiriq SSCga kelib tushdi va qabul qilinishini kutmoqda.',
   },
   stage: {
