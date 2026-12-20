@@ -215,6 +215,13 @@ class AnnualPlanService
                 'total_amount' => (string) $i->total_amount,
                 'expected_month' => $i->expected_month,
                 'justification' => $i->justification,
+                'quarters' => array_map(fn ($k) => $i->{$k} !== null ? (string) $i->{$k} : null, AnnualPlanItem::QUARTERS),
+                'object_name' => $i->object_name,
+                'contract_number' => $i->contract_number,
+                'note' => $i->note,
+                'execution_method' => $i->execution_method?->value,
+                'executed_before_quantity' => (string) $i->executed_before_quantity,
+                'executed_before_amount' => (string) $i->executed_before_amount,
             ])->all(),
         ];
     }
@@ -253,7 +260,47 @@ class AnnualPlanService
         }
         $attributes['total_amount'] = Money::multiply($attributes['quantity'], $attributes['unit_price']);
 
-        return $attributes;
+        return $attributes + $this->templateFields($data, $attributes);
+    }
+
+    /**
+     * Talabnoma shaklidagi qo‘shimcha maydonlar. Choraklar ko‘rsatilsa, yig‘indisi umumiy miqdorga teng bo‘lishi shart.
+     * Tizimdan oldin bajarilgan summa ko‘rsatilmasa — miqdor × narx.
+     */
+    private function templateFields(array $data, array $attributes): array
+    {
+        $fields = [];
+        $sum = Money::zero(Money::QUANTITY_SCALE);
+        $any = false;
+        foreach (AnnualPlanItem::QUARTERS as $key) {
+            $value = isset($data[$key]) && $data[$key] !== '' ? Money::normalize((string) $data[$key], Money::QUANTITY_SCALE) : null;
+            $fields[$key] = $value;
+            if ($value !== null && Money::isPositive($value)) {
+                $any = true;
+                $sum = Money::addQty($sum, $value);
+            }
+        }
+        if (! $any) {
+            $fields = array_fill_keys(AnnualPlanItem::QUARTERS, null);
+        } elseif (Money::compare($sum, $attributes['quantity']) !== 0) {
+            throw ValidationException::withMessages(['q1_quantity' => __('Choraklar yig‘indisi (:sum) umumiy miqdorga (:qty) teng bo‘lishi kerak.', [
+                'sum' => Money::trimQty($sum), 'qty' => Money::trimQty($attributes['quantity']),
+            ])]);
+        }
+
+        $executedQty = Money::normalize((string) ($data['executed_before_quantity'] ?? '0') ?: '0', Money::QUANTITY_SCALE);
+        $executedAmount = isset($data['executed_before_amount']) && $data['executed_before_amount'] !== ''
+            ? Money::normalize((string) $data['executed_before_amount'])
+            : Money::multiply($executedQty, $attributes['unit_price']);
+
+        return $fields + [
+            'object_name' => $data['object_name'] ?? null,
+            'contract_number' => $data['contract_number'] ?? null,
+            'note' => $data['note'] ?? null,
+            'execution_method' => $data['execution_method'] ?? null,
+            'executed_before_quantity' => $executedQty,
+            'executed_before_amount' => $executedAmount,
+        ];
     }
 
     private function renumber(AnnualPlan $plan): void
@@ -266,6 +313,6 @@ class AnnualPlanService
 
     private function itemLogData(AnnualPlanItem $item): array
     {
-        return $item->only(['line_no', 'catalog_item_id', 'name', 'unit_id', 'quantity', 'unit_price', 'total_amount', 'expected_month']);
+        return $item->only(['line_no', 'catalog_item_id', 'name', 'unit_id', 'quantity', 'unit_price', 'total_amount', 'expected_month', 'executed_before_quantity', 'executed_before_amount']);
     }
 }

@@ -257,6 +257,14 @@ Botga kelgan **Start** xabarini `telegram-poll` servisi qabul qiladi (`make prod
 
 Bot javob bermasa: `make prod-logs s=telegram-poll`. Xabarlar kelmasa: `make prod-logs s=queue-worker`.
 
+### Ma’lumot yuklash: talabnoma shakllari va oylik 1C hisoboti
+
+- **Yillik talabnoma.** Talabnoma sahifasi → «Excel’dan import». Bo‘limlar o‘zlarining «Годовые МТР заявки» va «Годовые заявки по Услугам» fayllarini o‘zgartirmasdan yuklaydi; bo‘sh shakllar shu sahifadagi «TMB shakli» va «Xizmatlar shakli» tugmalarida. Choraklar yig‘indisi umumiy miqdorga, fayldagi yil talabnoma yiliga teng bo‘lishi kerak — aks holda qator oldindan ko‘rishda xato bilan chiqadi.
+- **Ombor (har oy).** Omborlar → ombor menyusi → «Qoldiqlarni import qilish» → «1C hisoboti». 1C’dagi «Отчет по складу» `.xls` faylini yuklang. Faylda bir nechta ombor bo‘limi bo‘lsa, shu omborga qaysi biri yozilishini tanlaysiz. Qoldiq hisobotdagi miqdorga tenglashtiriladi, farq ombor jurnaliga yoziladi, katalogda yo‘q tovar 1C kodi bilan qo‘shiladi, hisobotda yo‘q tovar 0 ga tushadi (rezervi borlari bundan mustasno). Bir faylni ikki marta yuklash hech narsani o‘zgartirmaydi.
+- **Tanilmagan o‘lchov birligi** (masalan, `м/к`) bo‘lsa, «TMB va xizmatlar katalogi» → «O‘lchov birliklari» bo‘limida shu qisqa nom bilan birlik qo‘shing va faylni qayta yuklang.
+
+Batafsil qoidalar: `ASSUMPTIONS.md`, B10–B15 va C7–C12.
+
 ### Production boshqaruvi
 
 | Vazifa | Buyruq |

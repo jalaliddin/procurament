@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\AnnualPlanStatus;
 use App\Enums\AssignmentStatus;
+use App\Enums\ExecutionMethod;
 use App\Enums\ItemType;
 use App\Enums\StageStatus;
 use App\Enums\StockMovementType;
@@ -43,6 +44,7 @@ class LookupController extends Controller
             'request_statuses' => collect(RequestStatus::map())->map(fn ($s, $code) => ['value' => $code] + $s)->values(),
             'annual_plan_statuses' => collect(AnnualPlanStatus::cases())->map(fn ($c) => ['value' => $c->value, 'label' => $c->label(), 'color' => $c->color()])->values(),
             'item_types' => $enum(ItemType::cases()),
+            'execution_methods' => $enum(ExecutionMethod::cases()),
             'stock_movement_types' => $enum(StockMovementType::cases()),
             'assignment_statuses' => $enum(AssignmentStatus::cases()),
             'stage_statuses' => $enum(StageStatus::cases()),

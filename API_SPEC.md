@@ -26,7 +26,7 @@
 | POST/PUT/DELETE | `/organizations`, `/organizations/{id}` | `organizations.manage` |
 | GET | `/departments` (`filter[organization_id]`) | `departments.view` |
 | POST/PUT/DELETE | `/departments`, `/departments/{id}` | `departments.manage` |
-| GET | `/lookups` | auth — scope ichidagi tashkilotlar, bo‘limlar, birliklar, kategoriyalar, statuslar (formalar uchun) |
+| GET | `/lookups` | auth — scope ichidagi tashkilotlar, bo‘limlar, birliklar, kategoriyalar, statuslar, `execution_methods` (formalar uchun) |
 
 ## Foydalanuvchilar va rollar
 | Metod | Yo‘l | Ruxsat |
@@ -51,20 +51,20 @@
 | GET | `/annual-plans` | `filter[year,status,organization_id,department_id]` | `annual_plans.view` |
 | POST | `/annual-plans` | `{year, department_id?, title}` | `annual_plans.create` |
 | GET/PUT/DELETE | `/annual-plans/{id}` | DELETE faqat `draft` | policy |
-| GET | `/annual-plans/{id}/items` | bandlar (+ `used_quantity`, `remaining_*`) | view |
-| POST/PUT/DELETE | `/annual-plans/{id}/items/{item?}` | faqat tahrirlanadigan statusda | policy |
+| GET | `/annual-plans/{id}/items` | bandlar (+ `used_quantity`, `remaining_*`; shakl maydonlari: `q1_quantity`…`q4_quantity`, `object_name`, `contract_number`, `note`, `execution_method` (`own\|local\|foreign`) + `execution_method_label`, `executed_before_quantity`, `executed_before_amount`) | view |
+| POST/PUT/DELETE | `/annual-plans/{id}/items/{item?}` | faqat tahrirlanadigan statusda; choraklar to‘ldirilsa yig‘indisi `quantity` ga teng bo‘lishi shart (aks holda `422`, maydon `q1_quantity`) | policy |
 | POST | `/annual-plans/{id}/transitions/{action}` | `submit`, `approve`, `return`, `reopen`, `close`; `{comment, expected_status}` — `expected_status` klient ko‘rgan holat; farq qilsa `409 conflict`, joriy holatda o‘tish bo‘lmasa `422 invalid_transition` | workflow |
 | GET | `/annual-plans/{id}/versions`, `/versions/{v}` | tasdiqlangan snapshotlar | view |
 | GET | `/annual-plans/{id}/export` | `.xlsx` | view |
-| GET | `/annual-plans/import-template` | namunaviy `.xlsx` | auth |
+| GET | `/annual-plans/import-template?variant=mtr\|services` | «Годовые МТР заявки» yoki «Годовые заявки по Услугам» shakli `.xlsx` (standart — `mtr`) | auth |
 | GET | `/annual-plans/{id}/available-items` | so‘rov uchun tasdiqlangan bandlar va qolgan limit | view |
 
 ## Excel import (umumiy)
 | Metod | Yo‘l | Tavsif | Ruxsat |
 |---|---|---|---|
-| POST | `/imports` (multipart: `type`, `target_id`, `file`) | yuklash + validatsiya → preview | policy, 10/min |
+| POST | `/imports` (multipart: `type`, `target_id`, `file`, `section?`) | yuklash + validatsiya → preview. `type`: `annual_plan_items`, `stock_balances`, `stock_report_1c` (1C «Отчет по складу», `target_id` — ombor). 1C faylida bir nechta bo‘lim bo‘lsa va hech biri ombor nomi/kodiga mos kelmasa — `422 section_required`, `details.sections[{index,title,date,items}]`; tanlangan bo‘lim `section` (indeks) bilan qayta yuboriladi | policy, 10/min |
 | GET | `/imports` | import tarixi (`filter[type,target_id]`) | auth (o‘zi / scope) |
-| GET | `/imports/{id}` | batch (hisoblagichlar, holat) | owner/scope |
+| GET | `/imports/{id}` | batch (hisoblagichlar, holat; `stock_report_1c` uchun `summary` — bo‘lim, hisobot sanasi, yaratiladi/ko‘payadi/kamayadi/o‘zgarmaydi, 0 ga tushadiganlar va rezerv tufayli saqlanadiganlar ro‘yxati; yakunlangach `result{zeroed, kept}`) | owner/scope |
 | GET | `/imports/{id}/rows` | qatorlar: `row_number`, `status`, `raw`, `values`, `errors[{field,message}]` (`filter[status]=invalid,duplicate`) | owner/scope |
 | POST | `/imports/{id}/confirm` | `{duplicate_strategy: skip\|import, row_overrides: {row: skip\|import}, accept_partial}` — xatoli qatorlar bo‘lsa `accept_partial: true` shart; `sync_row_limit`dan ko‘p qator → `queued` | owner |
 | POST | `/imports/{id}/cancel` | | owner |

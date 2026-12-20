@@ -29,6 +29,8 @@ class ImportBatchResource extends JsonResource
             'skipped_rows' => $this->skipped_rows,
             'failed_rows' => $this->failed_rows,
             'duplicate_strategy' => $this->options['duplicate_strategy'] ?? null,
+            'summary' => $this->options['summary'] ?? null,
+            'result' => $this->options['result'] ?? null,
             'error_message' => $this->error_message,
             'user' => $this->whenLoaded('user', fn () => ['id' => $this->user->id, 'name' => $this->user->name]),
             'can_manage' => $request->user()?->id === $this->user_id,

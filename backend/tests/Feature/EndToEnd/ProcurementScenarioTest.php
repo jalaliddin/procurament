@@ -68,7 +68,7 @@ class ProcurementScenarioTest extends TestCase
         $this->warehouseManager = $this->userWithRole('ssc_warehouse_manager', ['organization_id' => $ssc->id]);
         $this->outsider = $this->userWithRole('department_head', ['organization_id' => $org->id, 'department_id' => $otherDept->id]);
 
-        $unit = Unit::factory()->create(['name' => 'dona', 'short_name' => 'dona', 'code' => 'PCS']);
+        $unit = Unit::query()->where('code', 'PCS')->firstOrFail(); // standart birlik (migratsiya)
         $category = Category::factory()->create(['name' => 'Kompyuter texnikasi', 'code' => 'IT']);
         $this->monoblock = CatalogItem::factory()->create(['code' => 'MB-001', 'name' => 'Monoblok 23,8"', 'unit_id' => $unit->id, 'category_id' => $category->id, 'type' => 'goods']);
 

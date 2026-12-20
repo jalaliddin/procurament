@@ -20,6 +20,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AnnualPlanController extends Controller
@@ -116,11 +117,13 @@ class AnnualPlanController extends Controller
         return $export->download($annualPlan);
     }
 
-    public function importTemplate(AnnualPlanItemsImporter $importer): StreamedResponse
+    /** ?variant=mtr (TMB, standart) yoki services (ish va xizmatlar) */
+    public function importTemplate(Request $request, AnnualPlanItemsImporter $importer): StreamedResponse
     {
         $this->authorize('create', AnnualPlan::class);
+        $variant = $request->validate(['variant' => ['nullable', Rule::in(['mtr', 'services'])]])['variant'] ?? 'mtr';
 
-        return Xlsx::download($importer->template(), 'talabnoma-import-shablon.xlsx');
+        return Xlsx::download($importer->templateFor($variant), $variant === 'services' ? 'talabnoma-xizmatlar-shablon.xlsx' : 'talabnoma-mtr-shablon.xlsx');
     }
 
     private function detail(AnnualPlan $plan, Request $request): AnnualPlanResource

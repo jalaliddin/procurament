@@ -52,6 +52,7 @@ class PlannedVsCompletedReport extends Report
             'requested_amount' => ['label' => 'So‘ralgan summa', 'type' => 'money', 'width' => 16, 'sum' => true],
             'completed_qty' => ['label' => 'Yakunlangan miqdor', 'type' => 'qty', 'width' => 11],
             'completed_amount' => ['label' => 'Yakunlangan summa', 'type' => 'money', 'width' => 16, 'sum' => true],
+            'executed_before_amount' => ['label' => 'Tizimdan oldin bajarilgan', 'type' => 'money', 'width' => 16, 'sum' => true],
             'remaining_amount' => ['label' => 'Qoldiq limit', 'type' => 'money', 'width' => 16, 'sum' => true],
             'completion_percent' => ['label' => 'Bajarilish, %', 'type' => 'percent', 'width' => 11],
         ];
@@ -81,6 +82,7 @@ class PlannedVsCompletedReport extends Report
             $plannedAmount = Money::normalize((string) ($item->approved_amount ?? $item->total_amount));
             $requested = Money::normalize((string) ($u->req_amount ?? '0'));
             $done = Money::normalize((string) ($u->done_amount ?? '0'));
+            $before = Money::normalize((string) $item->executed_before_amount);
             yield [
                 'year' => $item->plan?->year,
                 'department' => $item->plan?->department?->name,
@@ -95,8 +97,9 @@ class PlannedVsCompletedReport extends Report
                 'requested_amount' => $requested,
                 'completed_qty' => Money::normalize((string) ($u->done_qty ?? '0'), Money::QUANTITY_SCALE),
                 'completed_amount' => $done,
-                'remaining_amount' => Money::sub($plannedAmount, $requested),
-                'completion_percent' => self::percent($done, $plannedAmount),
+                'executed_before_amount' => $before,
+                'remaining_amount' => Money::sub(Money::sub($plannedAmount, $requested), $before),
+                'completion_percent' => self::percent(Money::add($done, $before), $plannedAmount),
             ];
         }
     }

@@ -84,6 +84,7 @@ export interface Lookups {
   request_statuses: { value: string; name: string; color: string; is_final: boolean }[];
   annual_plan_statuses: Option[];
   item_types: Option[];
+  execution_methods: Option[];
   stock_movement_types: Option[];
   assignment_statuses: Option[];
   stage_statuses: Option[];
@@ -217,6 +218,17 @@ export interface AnnualPlanItem {
   currency: string;
   expected_month: number | null;
   justification: string | null;
+  q1_quantity: string | null;
+  q2_quantity: string | null;
+  q3_quantity: string | null;
+  q4_quantity: string | null;
+  object_name: string | null;
+  contract_number: string | null;
+  note: string | null;
+  execution_method: string | null;
+  execution_method_label: string | null;
+  executed_before_quantity: string;
+  executed_before_amount: string;
   status: 'new' | 'approved' | 'modified';
   used_quantity?: string;
   used_amount?: string;
@@ -307,11 +319,35 @@ export interface ImportBatch {
   skipped_rows: number;
   failed_rows: number;
   duplicate_strategy: string | null;
+  summary?: StockSyncSummary | null;
+  result?: { zeroed: number; kept: number } | null;
   error_message: string | null;
   user?: UserRef;
   can_manage: boolean;
   created_at: string;
   completed_at: string | null;
+}
+
+/** 1C hisoboti bo‘yicha ombor qoldiqlarini tenglashtirish — preview xulosasi */
+export interface StockSyncLine {
+  code: string | null;
+  name: string | null;
+  quantity: string;
+  reserved: string;
+}
+
+export interface StockSyncSummary {
+  created: number;
+  increase: number;
+  decrease: number;
+  unchanged: number;
+  section: string | null;
+  report_date: string | null;
+  sections_total: number;
+  zeroed_count: number;
+  zeroed: StockSyncLine[];
+  kept_count: number;
+  kept: StockSyncLine[];
 }
 
 export interface ImportRow {

@@ -2,6 +2,7 @@
 
 namespace App\Services\Import;
 
+use App\Contracts\CustomReader;
 use App\Contracts\Importer;
 use App\Exceptions\BusinessRuleException;
 use App\Jobs\ProcessImportBatch;
@@ -25,6 +26,7 @@ class ImportService
     public const IMPORTERS = [
         'annual_plan_items' => AnnualPlanItemsImporter::class,
         'stock_balances' => StockBalancesImporter::class,
+        'stock_report_1c' => StockReport1cImporter::class,
     ];
 
     public const STATUS_LABELS = [
@@ -54,7 +56,8 @@ class ImportService
         return app($class);
     }
 
-    public function preview(User $user, string $type, int $targetId, UploadedFile $file): ImportBatch
+    /** @param  array{section?: int}  $options */
+    public function preview(User $user, string $type, int $targetId, UploadedFile $file, array $options = []): ImportBatch
     {
         $importer = $this->importer($type);
         $target = $importer->targetClass()::query()->findOrFail($targetId);
@@ -62,7 +65,9 @@ class ImportService
             throw new AuthorizationException(__('Bu obyektga import qilishga ruxsat yo‘q.'));
         }
 
-        $rows = $this->reader->read($file->getRealPath(), $importer->columns(), $importer->requiredGroups(), (int) config('procurement.imports.max_rows', 5000));
+        $rows = $importer instanceof CustomReader
+            ? $importer->readRows($target, $file->getRealPath(), $options)
+            : $this->reader->read($file->getRealPath(), $importer->columns(), $importer->requiredGroups(), (int) config('procurement.imports.max_rows', 5000));
         $path = $file->storeAs('imports/'.now()->format('Y/m'), Str::uuid()->toString().'.'.strtolower($file->getClientOriginalExtension() ?: 'xlsx'), 'local');
 
         return DB::transaction(function () use ($importer, $target, $rows, $user, $file, $path, $type) {
@@ -118,7 +123,10 @@ class ImportService
                 ImportRow::insert($insert);
             }
 
-            $batch->update(['valid_rows' => $counts['valid'], 'error_rows' => $counts['invalid'], 'duplicate_rows' => $counts['duplicate']]);
+            $batch->update([
+                'valid_rows' => $counts['valid'], 'error_rows' => $counts['invalid'], 'duplicate_rows' => $counts['duplicate'],
+                'options' => $importer instanceof CustomReader ? $importer->previewOptions($target) : null,
+            ]);
 
             return $batch;
         });
@@ -151,11 +159,11 @@ class ImportService
 
             $batch->update([
                 'status' => $toImport > (int) config('procurement.imports.sync_row_limit', 200) ? 'queued' : 'processing',
-                'options' => [
+                'options' => array_merge($batch->options ?? [], [
                     'duplicate_strategy' => $options['duplicate_strategy'] ?? 'skip',
                     'row_overrides' => $options['row_overrides'] ?? [],
                     'confirmed_by' => $user->id,
-                ],
+                ]),
             ]);
 
             return $batch;

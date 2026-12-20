@@ -55,13 +55,15 @@ class ImportController extends Controller
             'type' => ['required', Rule::in(array_keys(ImportService::IMPORTERS))],
             'target_id' => ['required', 'integer'],
             'file' => ['required', 'file', 'mimes:xlsx,xls', 'extensions:xlsx,xls', 'max:'.config('procurement.imports.max_kb')],
+            'section' => ['nullable', 'integer', 'min:0', 'max:1000'],
         ], [
             'file.mimes' => __('Faqat Excel fayl (.xlsx, .xls) yuklash mumkin.'),
             'file.extensions' => __('Faqat Excel fayl (.xlsx, .xls) yuklash mumkin.'),
             'file.max' => __('Fayl hajmi :max MB dan oshmasligi kerak.', ['max' => (int) (config('procurement.imports.max_kb') / 1024)]),
         ]);
 
-        $batch = $this->imports->preview($request->user(), $data['type'], (int) $data['target_id'], $request->file('file'));
+        $batch = $this->imports->preview($request->user(), $data['type'], (int) $data['target_id'], $request->file('file'),
+            isset($data['section']) ? ['section' => (int) $data['section']] : []);
 
         return new ImportBatchResource($batch->load(['user', 'target']));
     }

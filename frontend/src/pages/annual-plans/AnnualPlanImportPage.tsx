@@ -34,13 +34,18 @@ export function AnnualPlanImportPage() {
   }
   const plan = query.data!;
 
+  // Fayldagi qiymatlar; xizmatlar shaklida miqdor va narx o‘rniga «taxminiy qiymat» bo‘ladi
   const columns: ImportColumn[] = [
-    { key: 'catalog_code', label: t('imports.cols.catalog_code') },
     { key: 'name', label: t('imports.cols.name') },
     { key: 'unit', label: t('imports.cols.unit') },
     { key: 'quantity', label: t('imports.cols.quantity'), align: 'right' },
     { key: 'unit_price', label: t('imports.cols.unit_price'), align: 'right' },
-    { key: 'expected_month', label: t('imports.cols.expected_month') },
+    { key: 'estimated_cost', label: t('imports.cols.estimated_cost'), align: 'right' },
+    { key: 'object_name', label: t('imports.cols.object_name') },
+  ];
+  const templates = [
+    { url: '/annual-plans/import-template', params: { variant: 'mtr' }, name: 'talabnoma-mtr-shablon.xlsx', label: t('imports.templateMtr') },
+    { url: '/annual-plans/import-template', params: { variant: 'services' }, name: 'talabnoma-xizmatlar-shablon.xlsx', label: t('imports.templateServices') },
   ];
 
   return (
@@ -51,7 +56,7 @@ export function AnnualPlanImportPage() {
         {!plan.can?.update && !batchId ? (
           <Alert color="yellow">{t('imports.notEditable')}</Alert>
         ) : (
-          <ImportWizard type="annual_plan_items" targetId={plan.id} templateUrl="/annual-plans/import-template" templateName="talabnoma-import-shablon.xlsx"
+          <ImportWizard type="annual_plan_items" targetId={plan.id} templates={templates} templateHint={t('imports.planTemplateHint')}
             columns={columns} batchId={batchId} onBatch={(b) => setParams(b ? { batch: String(b) } : {})} onFinished={onFinished} />
         )}
         <ImportHistory type="annual_plan_items" targetId={plan.id} onOpen={(b) => setParams({ batch: String(b) })} />

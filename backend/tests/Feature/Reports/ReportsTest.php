@@ -95,6 +95,14 @@ class ReportsTest extends TestCase
             ->assertJsonPath('data.meta.total', 1)
             ->assertJsonPath('data.rows.0.used_amount', '2000.00')
             ->assertJsonPath('data.rows.0.used_percent', '20.0');
+
+        // Tizimdan oldin bajarilgan qism (talabnoma shaklidagi «Исполненное») foydalanishga qo‘shiladi
+        $this->planItem($plan)->update(['executed_before_quantity' => 1, 'executed_before_amount' => 1000]);
+        $this->report($this->head, 'planned-vs-completed')
+            ->assertJsonPath('data.rows.0.executed_before_amount', '1000.00')
+            ->assertJsonPath('data.rows.0.remaining_amount', '7000.00')
+            ->assertJsonPath('data.rows.0.completion_percent', '10.0');
+        $this->report($this->head, 'annual-plans')->assertJsonPath('data.rows.0.used_amount', '3000.00');
     }
 
     public function test_exports_produce_files_with_scoped_rows_and_are_audited(): void
