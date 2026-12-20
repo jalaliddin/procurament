@@ -13,13 +13,15 @@ return [
             'commercial_offer' => 'Tijorat taklifi',
             'agreement' => 'Kelishuv hujjati',
             'assignment_letter' => 'Rahbar topshiriq xati',
+            'edo_letter' => 'EDO (ijro) xati va ilovalari',
             'contract' => 'Shartnoma',
             'invoice_act' => 'Hisob-faktura / dalolatnoma',
             'acceptance' => 'Qabul qilish hujjati',
             'other' => 'Boshqa ilova',
         ],
-        // Faqat tizim yaratadigan hujjatlar: qo‘lda yuklash, almashtirish va o‘chirish taqiqlangan
-        'system_types' => ['assignment_letter'],
+        // Tizim boshqaradigan hujjatlar (topshiriq xati PDF, «SSCga yuborish» amalidagi EDO xati):
+        // umumiy endpoint orqali yuklash, almashtirish va o‘chirish taqiqlangan
+        'system_types' => ['assignment_letter', 'edo_letter'],
     ],
 
     'imports' => [

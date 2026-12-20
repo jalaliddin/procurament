@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PurchaseRequest\CheckLimitsRequest;
 use App\Http\Requests\PurchaseRequest\PurchaseRequestRequest;
+use App\Http\Requests\PurchaseRequest\SendToSscRequest;
 use App\Http\Requests\Workflow\TransitionRequest;
 use App\Http\Resources\PurchaseRequestResource;
 use App\Models\AnnualPlanItem;
 use App\Models\PurchaseRequest;
 use App\Services\Approvals\ApprovalInboxService;
 use App\Services\Procurement\AssignmentLetterService;
+use App\Services\Purchasing\EdoLetterService;
 use App\Services\Purchasing\LimitService;
 use App\Services\Purchasing\PurchaseRequestService;
 use App\Services\Workflow\WorkflowService;
@@ -28,6 +30,7 @@ class PurchaseRequestController extends Controller
         private readonly LimitService $limits,
         private readonly ApprovalInboxService $inbox,
         private readonly AssignmentLetterService $letters,
+        private readonly EdoLetterService $edoLetters,
     ) {}
 
     public function index(Request $request): AnonymousResourceCollection
@@ -106,6 +109,15 @@ class PurchaseRequestController extends Controller
         return $this->detail($pr, $request);
     }
 
+    /** Bo‘lim boshlig‘i EDO xati fayllari, raqami va sanasi bilan kelishilgan so‘rovni SSCga yuboradi. */
+    public function sendToSsc(SendToSscRequest $request, PurchaseRequest $purchaseRequest): PurchaseRequestResource
+    {
+        $this->authorize('view', $purchaseRequest);
+        $pr = $this->workflow->transition($purchaseRequest, 'send_to_ssc', $request->user(), $request->workflowInput());
+
+        return $this->detail($pr, $request);
+    }
+
     /** Forma ichida — saqlashdan oldin limitni ko‘rsatish (bloklamasdan). */
     public function checkLimits(CheckLimitsRequest $request): JsonResponse
     {
@@ -152,6 +164,7 @@ class PurchaseRequestController extends Controller
                 'created_at' => $letter->created_at?->toIso8601ZuluString(),
                 'download_url' => '/attachments/'.$letter->id.'/download',
             ] : null,
+            'edo_letter' => $this->edoLetters->payload($pr, $pr->assignment),
             'available_actions' => $this->workflow->availableActions($pr, $user),
             'can' => [
                 'update' => $user->can('update', $pr),

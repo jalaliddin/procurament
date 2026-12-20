@@ -11,6 +11,7 @@ use App\Models\PurchaseRequest;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Purchasing\PurchaseRequestService;
+use Illuminate\Http\UploadedFile;
 
 /**
  * Xarid so‘rovi testlari uchun tayyor muhit: bosh tashkilot, IT bo‘limi, boshqa bo‘lim, SSC,
@@ -123,5 +124,24 @@ trait PurchasingFixtures
     protected function act(User $user, PurchaseRequest $request, string $action, array $body = [])
     {
         return $this->actingAs($user)->postJson("/api/v1/purchase-requests/{$request->id}/transitions/{$action}", $body);
+    }
+
+    /** Bo‘lim boshlig‘i EDO xatini ilova qilib so‘rovni SSCga yuboradi (multipart). */
+    protected function sendToSsc(PurchaseRequest $request, ?User $by = null, array $overrides = [])
+    {
+        return $this->actingAs($by ?? $this->head)->post("/api/v1/purchase-requests/{$request->id}/send-to-ssc", $overrides + [
+            'files' => [UploadedFile::fake()->create('edo-xat.pdf', 120, 'application/pdf')],
+            'letter_number' => '01-12/345',
+            'letter_date' => now('Asia/Tashkent')->toDateString(),
+        ], ['Accept' => 'application/json']);
+    }
+
+    /** Qoralamadan «SSCga yuborilgan» holatigacha: xodim → bo‘lim boshlig‘i → xaridlar bo‘limi → EDO xati. */
+    protected function advanceToSsc(PurchaseRequest $request): void
+    {
+        $this->act($this->staff, $request, 'submit')->assertOk();
+        $this->act($this->head, $request, 'approve')->assertOk();
+        $this->act($this->procurement, $request, 'approve')->assertOk();
+        $this->sendToSsc($request)->assertOk();
     }
 }

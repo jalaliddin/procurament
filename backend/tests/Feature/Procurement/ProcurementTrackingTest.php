@@ -3,13 +3,13 @@
 namespace Tests\Feature\Procurement;
 
 use App\Models\ActivityLog;
-use App\Models\Attachment;
 use App\Models\Organization;
 use App\Models\ProcurementAssignment;
 use App\Models\ProcurementStage;
 use App\Models\ProcurementStageTemplate;
 use App\Models\PurchaseRequest;
 use App\Models\User;
+use App\Services\Procurement\AssignmentLetterService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -242,7 +242,9 @@ class ProcurementTrackingTest extends TestCase
     public function test_letter_endpoint_and_regeneration_rights(): void
     {
         [, $assignment] = $this->sentToSsc();
-        $letter = Attachment::query()->where('attachable_type', 'procurement_assignment')->where('attachable_id', $assignment->id)->firstOrFail();
+        // Yangi oqimda tizim xati yaratilmaydi; eski (rahbar tasdig‘idan o‘tgan) topshiriqdagi kabi xat qo‘lda yaratiladi
+        $this->actingAs($this->sscUser)->get("/api/v1/procurement-assignments/{$assignment->id}/letter")->assertNotFound();
+        $letter = app(AssignmentLetterService::class)->generate($assignment, $this->procurement);
 
         $response = $this->actingAs($this->sscUser)->get("/api/v1/procurement-assignments/{$assignment->id}/letter")->assertOk();
         $this->assertStringStartsWith('%PDF', $response->streamedContent());
@@ -302,8 +304,7 @@ class ProcurementTrackingTest extends TestCase
         $this->act($this->staff, $request, 'submit')->assertOk();
         $this->act($this->head, $request, 'approve')->assertOk();
         $this->act($this->procurement, $request, 'approve')->assertOk();
-        $this->act($this->procurement, $request, 'send_to_management')->assertOk();
-        $this->act($this->management, $request, 'approve')->assertOk()->assertJsonPath('data.status', 'sent_to_ssc');
+        $this->sendToSsc($request)->assertOk()->assertJsonPath('data.status', 'sent_to_ssc');
 
         return [$request->fresh(), ProcurementAssignment::query()->where('purchase_request_id', $request->id)->firstOrFail()];
     }

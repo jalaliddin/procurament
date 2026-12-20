@@ -49,7 +49,7 @@ final class Permissions
                 'purchase_requests.create' => 'Xarid so‘rovi yaratish',
                 'purchase_requests.approve_department' => 'So‘rovni bo‘lim boshlig‘i sifatida tasdiqlash',
                 'purchase_requests.review_procurement' => 'So‘rovni xaridlar bo‘limi sifatida kelishish',
-                'purchase_requests.approve_management' => 'So‘rovni rahbariyat sifatida tasdiqlash',
+                'purchase_requests.send_to_ssc' => 'So‘rovni EDO xati bilan SSCga yuborish',
                 'purchase_requests.exceed_limit' => 'Talabnoma limitidan oshgan so‘rovni yuborish',
                 'purchase_requests.cancel_any' => 'Istalgan so‘rovni bekor qilish',
             ],
@@ -110,12 +110,11 @@ final class Permissions
             ],
             'management' => [
                 'label' => 'Rahbariyat',
-                'description' => 'Monitoring va rahbar tasdig‘i',
+                'description' => 'Monitoring va hisobotlar',
                 'permissions' => [
                     'dashboard.view', 'organizations.view', 'departments.view', 'catalog.view', 'annual_plans.view',
                     'warehouses.view', 'stock.view', 'stock.lookup', 'purchase_requests.view',
-                    'purchase_requests.approve_management', 'procurement.view', 'reports.view', 'reports.export',
-                    'scope.organization',
+                    'procurement.view', 'reports.view', 'reports.export', 'scope.organization',
                 ],
             ],
             'procurement_officer' => [
@@ -134,7 +133,7 @@ final class Permissions
                 'permissions' => [
                     'dashboard.view', 'catalog.view', 'annual_plans.view', 'annual_plans.create', 'annual_plans.approve',
                     'stock.lookup', 'stock.reserve', 'purchase_requests.view', 'purchase_requests.create',
-                    'purchase_requests.approve_department', 'procurement.view', 'reports.view',
+                    'purchase_requests.approve_department', 'purchase_requests.send_to_ssc', 'procurement.view', 'reports.view',
                 ],
             ],
             'department_staff' => [

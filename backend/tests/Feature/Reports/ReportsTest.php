@@ -138,9 +138,7 @@ class ReportsTest extends TestCase
     {
         $plan = $this->approvedPlan([['10', '1000.00']]);
         $request = $this->makeRequest($plan, [[$this->planItem($plan), '2']]);
-        foreach ([[$this->staff, 'submit'], [$this->head, 'approve'], [$this->procurement, 'approve'], [$this->procurement, 'send_to_management'], [$this->management, 'approve']] as [$user, $action]) {
-            $this->act($user, $request, $action)->assertOk();
-        }
+        $this->advanceToSsc($request);
         $assignment = ProcurementAssignment::query()->where('purchase_request_id', $request->id)->firstOrFail();
         $assignment->update(['due_date' => CarbonImmutable::now(config('app.display_timezone'))->subDays(5)->toDateString()]);
 

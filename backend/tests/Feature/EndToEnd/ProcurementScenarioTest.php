@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\EndToEnd;
 
-use App\Models\Attachment;
 use App\Models\CatalogItem;
 use App\Models\Category;
 use App\Models\Department;
@@ -26,7 +25,7 @@ use Tests\TestCase;
 /**
  * Master prompt §14: to‘liq biznes ssenariy faqat API orqali, har bir qadam tegishli rol nomidan.
  * Talabnoma importi → tasdiq → so‘rov → ombor tekshiruvi/rezerv → limit → kelishuv (qaytarish bilan) →
- * rahbar tasdig‘i va SSC xati → ombordan berish → SSC qabul, bosqichlar, hujjat, izoh → timeline,
+ * EDO xati bilan SSCga yuborish → ombordan berish → SSC qabul, bosqichlar, hujjat, izoh → timeline,
  * bildirishnomalar (ilova ichida va Telegram) → yakuniy holat, hujjatlar saqlangan.
  */
 class ProcurementScenarioTest extends TestCase
@@ -147,15 +146,24 @@ class ProcurementScenarioTest extends TestCase
         $this->act($this->staff, $requestId, 'submit')->assertOk();
         $this->act($this->head, $requestId, 'approve')->assertOk();
         $this->act($this->procurement, $requestId, 'approve')->assertOk()->assertJsonPath('data.status', 'procurement_agreed');
-        $this->act($this->procurement, $requestId, 'send_to_management')->assertOk()->assertJsonPath('data.status', 'management_review');
 
-        // 10–11. Rahbar tasdiqlaydi → SSC topshirig‘i va xati avtomatik; ikkinchi tasdiq qabul qilinmaydi
-        $this->act($this->management, $requestId, 'approve')->assertOk()->assertJsonPath('data.status', 'sent_to_ssc');
-        $this->assertContains($this->act($this->management, $requestId, 'approve')->status(), [409, 422]);
+        // 10–11. Bo‘lim boshlig‘i EDO xati (xat + ilova) bilan SSCga yuboradi → SSC topshirig‘i; ikkinchi urinish qabul qilinmaydi
+        $send = fn () => $this->actingAs($this->head)->post("/api/v1/purchase-requests/{$requestId}/send-to-ssc", [
+            'files' => [
+                UploadedFile::fake()->create('edo-xat.pdf', 80, 'application/pdf'),
+                UploadedFile::fake()->create('ilova.docx', 30, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+            ],
+            'letter_number' => '01-12/777',
+            'letter_date' => now('Asia/Tashkent')->toDateString(),
+        ], ['Accept' => 'application/json']);
+        $edoFileId = $send()->assertOk()->assertJsonPath('data.status', 'sent_to_ssc')->assertJsonCount(2, 'data.edo_letter.files')
+            ->json('data.edo_letter.files.0.id');
+        $send()->assertUnprocessable()->assertJsonPath('code', 'invalid_transition');
         $assignment = ProcurementAssignment::query()->where('purchase_request_id', $requestId)->firstOrFail();
         $this->assertSame('29400000.00', (string) $assignment->total_amount, 'Topshiriq faqat xarid qilinadigan qism uchun');
-        $letter = $this->actingAs($this->sscSpecialist)->get("/api/v1/procurement-assignments/{$assignment->id}/letter")->assertOk();
-        $this->assertStringStartsWith('%PDF', $letter->streamedContent());
+        $this->assertSame('01-12/777', $assignment->letter_number);
+        $this->actingAs($this->sscSpecialist)->get("/api/v1/attachments/{$edoFileId}/download")->assertOk();
+        $this->actingAs($this->sscSpecialist)->get("/api/v1/procurement-assignments/{$assignment->id}/letter")->assertNotFound();
 
         // Ombor mudiri rezervdagi 2 donani bo‘limga beradi
         $reservation = StockReservation::query()->where('purchase_request_item_id', $itemId)->firstOrFail();
@@ -190,7 +198,7 @@ class ProcurementScenarioTest extends TestCase
         // 14. Timeline: bo‘lim va rahbariyat butun tarixni ko‘radi, begona bo‘lim — yo‘q
         $actions = collect($this->actingAs($this->staff)->getJson("/api/v1/purchase-requests/{$requestId}/timeline")->assertOk()->json('data'))->pluck('action');
         foreach (['purchase_request.created', 'purchase_request.reserved', 'purchase_request.submit', 'purchase_request.return',
-            'purchase_request.approve', 'purchase_request.send_to_management', 'purchase_request.send_to_ssc',
+            'purchase_request.approve', 'purchase_request.send_to_ssc',
             'procurement_assignment.created', 'procurement_assignment.accepted', 'attachment.uploaded', 'comment.created'] as $action) {
             $this->assertContains($action, $actions, "Timeline’da yo‘q: {$action}");
         }
@@ -215,8 +223,7 @@ class ProcurementScenarioTest extends TestCase
             ->assertOk()->assertJsonPath('data.status', 'completed');
         $this->actingAs($this->staff)->getJson("/api/v1/purchase-requests/{$requestId}")->assertOk()->assertJsonPath('data.status', 'completed');
 
-        $letterId = Attachment::query()->where('document_type', 'assignment_letter')->value('id');
-        $this->actingAs($this->staff)->get("/api/v1/attachments/{$letterId}/download")->assertOk();
+        $this->actingAs($this->staff)->get("/api/v1/attachments/{$edoFileId}/download")->assertOk();
         $this->actingAs($this->staff)->get("/api/v1/attachments/{$offerId}/download")->assertOk();
         $this->actingAs($this->outsider)->get("/api/v1/attachments/{$offerId}/download")->assertForbidden();
         $this->assertNotNull(collect($this->actingAs($this->staff)->getJson('/api/v1/notifications?per_page=50')->json('data'))->firstWhere('event', 'request.completed'));

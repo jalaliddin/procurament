@@ -45,6 +45,7 @@ class AttachmentController extends Controller
     {
         $attachable = $attachment->attachable;
         $this->authorize('deleteAttachment', [$attachable, $attachment]);
+        abort_if(in_array($attachment->document_type, config('procurement.attachments.system_types', []), true), 403, __('Rasmiy xat va uning ilovalarini o‘chirib bo‘lmaydi.'));
         $this->attachments->delete($attachment, $request->user());
 
         return response()->json(['message' => __('Hujjat o‘chirildi')]);

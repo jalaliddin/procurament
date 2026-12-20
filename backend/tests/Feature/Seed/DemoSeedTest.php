@@ -33,7 +33,7 @@ class DemoSeedTest extends TestCase
         $this->assertSame('2026-12-15 07:00:00', now()->format('Y-m-d H:i:s'));
 
         $this->assertSame([
-            'cancelled' => 1, 'completed' => 2, 'draft' => 1, 'in_procurement' => 3, 'management_review' => 1,
+            'cancelled' => 1, 'completed' => 2, 'draft' => 1, 'in_procurement' => 3, 'procurement_agreed' => 1,
             'procurement_review' => 1, 'rejected' => 1, 'returned' => 1, 'sent_to_ssc' => 1, 'submitted_to_head' => 1,
         ], PurchaseRequest::query()->pluck('status')->countBy()->sortKeys()->all());
 
@@ -44,9 +44,11 @@ class DemoSeedTest extends TestCase
         // Ombor: manfiy qoldiq yoki qoldiqdan ortiq rezerv yo‘q
         $this->assertSame(0, StockBalance::query()->where(fn ($q) => $q->where('quantity', '<', 0)->orWhereColumn('reserved_quantity', '>', 'quantity'))->count());
 
-        // SSC: 6 topshiriq, har biriga tizim xati; bittasi kechikmoqda
+        // SSC: 6 topshiriq, har biri EDO xati bilan yuborilgan (tizim PDF xati yo‘q); bittasi kechikmoqda
         $this->assertSame(6, ProcurementAssignment::query()->count());
-        $this->assertSame(6, Attachment::query()->where('document_type', 'assignment_letter')->count());
+        $this->assertSame(6, Attachment::query()->where('document_type', 'edo_letter')->where('is_current', true)->count());
+        $this->assertSame(0, Attachment::query()->where('document_type', 'assignment_letter')->count());
+        $this->assertSame(6, ProcurementAssignment::query()->where('letter_number', 'like', '01-12/%')->count());
         $this->assertSame(1, ProcurementAssignment::query()->active()->overdue('2026-12-15')->count());
         // Yakunlanganlardan biri o‘z vaqtida, biri kechikib (dashboard monitoringi uchun)
         $completed = ProcurementAssignment::query()->where('status', 'completed')->get();

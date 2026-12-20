@@ -61,6 +61,7 @@ Route::prefix('v1')->group(function () {
         Route::post('purchase-requests/check-limits', [V1\PurchaseRequestController::class, 'checkLimits']);
         Route::apiResource('purchase-requests', V1\PurchaseRequestController::class);
         Route::post('purchase-requests/{purchase_request}/transitions/{action}', [V1\PurchaseRequestController::class, 'transition'])->where('action', '[a-z_]+');
+        Route::post('purchase-requests/{purchase_request}/send-to-ssc', [V1\PurchaseRequestController::class, 'sendToSsc']);
         Route::scopeBindings()->group(function () {
             Route::post('purchase-requests/{purchase_request}/items/{item}/stock-check', [V1\PurchaseRequestStockController::class, 'check']);
             Route::post('purchase-requests/{purchase_request}/items/{item}/reserve', [V1\PurchaseRequestStockController::class, 'reserve']);

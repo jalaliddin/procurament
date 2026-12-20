@@ -20,8 +20,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * SSC xarid topshirig‘i: rahbar tasdig‘ida yaratiladi (D4); topshiriq xati PDF shu tranzaksiyadagi
- * avtomatik «SSCga yuborish» amalida tayyorlanadi.
+ * SSC xarid topshirig‘i: bo‘lim boshlig‘i EDO xati bilan so‘rovni SSCga yuborganda ochiladi (xat raqami va
+ * sanasi — EDO xatiniki). Eski topshiriqlardagi tizim PDF xati (AssignmentLetterService) faqat yuklab olish
+ * va qayta yaratish uchun qoladi.
  */
 class AssignmentService
 {
@@ -36,47 +37,56 @@ class AssignmentService
         private readonly ProcurementNotifications $notifications,
     ) {}
 
-    public function createForRequest(PurchaseRequest $request, User $approver): ProcurementAssignment
+    /**
+     * «SSCga yuborish» amalida (so‘rov qulflangan tranzaksiya ichida) chaqiriladi. Topshiriq yo‘q bo‘lsa — yaratiladi;
+     * SSC qaytargan (bekor qilingan) topshiriq bo‘lsa — o‘sha TX raqami bilan qayta ochiladi.
+     *
+     * @throws BusinessRuleException assignment_exists — faol topshiriq bor; ssc_not_configured — SSC topilmadi
+     */
+    public function openForRequest(PurchaseRequest $request, User $user, string $letterNumber, string $letterDate): ProcurementAssignment
     {
-        $sscId = $this->sscOrganizationId();
-        $today = CarbonImmutable::now('Asia/Tashkent')->startOfDay();
-        $due = $today->addDays((int) $this->settings->get('procurement.assignment_due_days', 30));
-        // So‘rovdagi «kerak bo‘lgan sana» standart muddatdan oldin bo‘lsa — o‘sha sana muddat bo‘ladi
-        if ($request->needed_by && $request->needed_by->toDateString() >= $today->toDateString() && $request->needed_by->toDateString() < $due->toDateString()) {
-            $due = CarbonImmutable::parse($request->needed_by->toDateString());
+        $existing = ProcurementAssignment::query()->where('purchase_request_id', $request->id)->lockForUpdate()->first();
+        if ($existing && $existing->status !== AssignmentStatus::Cancelled) {
+            throw new BusinessRuleException(__('Bu so‘rov uchun SSC topshirig‘i allaqachon mavjud.'), [], 'assignment_exists');
+        }
+
+        $attributes = [
+            'ssc_organization_id' => $this->sscOrganizationId(),
+            'status' => AssignmentStatus::New,
+            'letter_number' => $letterNumber,
+            'letter_date' => $letterDate,
+            'due_date' => $this->dueDate($request),
+            'total_amount' => $request->purchase_amount,
+        ];
+
+        if ($existing) {
+            $existing->update($attributes);
+            $this->logger->log('procurement_assignment.reopened', $existing, [
+                'context' => $request,
+                'causer' => $user,
+                'old_status' => AssignmentStatus::Cancelled->value,
+                'new_status' => AssignmentStatus::New->value,
+                'properties' => ['number' => $existing->number, 'letter_number' => $letterNumber, 'due_date' => $attributes['due_date']],
+            ]);
+
+            return $existing;
         }
 
         $number = $this->numbers->next('TX');
-        $assignment = ProcurementAssignment::create([
+        $assignment = ProcurementAssignment::create($attributes + [
             'number' => $number,
             'purchase_request_id' => $request->id,
-            'ssc_organization_id' => $sscId,
-            'status' => AssignmentStatus::New,
-            'letter_number' => $number,
-            'letter_date' => $today->toDateString(),
-            'due_date' => $due->toDateString(),
-            'total_amount' => $request->purchase_amount,
             'currency' => $request->currency,
         ]);
 
         $this->logger->log('procurement_assignment.created', $assignment, [
             'context' => $request,
-            'causer' => $approver,
+            'causer' => $user,
             'new_status' => AssignmentStatus::New->value,
-            'properties' => ['number' => $number, 'due_date' => $due->toDateString()],
+            'properties' => ['number' => $number, 'letter_number' => $letterNumber, 'due_date' => $attributes['due_date']],
         ]);
 
         return $assignment;
-    }
-
-    /**
-     * Topshiriq xati — «SSCga yuborish» tizim amalida, ya’ni rahbar tasdig‘i approvals’ga yozilgandan
-     * keyin yaratiladi (xatdagi kelishuv tarixida barcha bosqichlar bo‘lishi uchun).
-     */
-    public function issueLetter(PurchaseRequest $request, User $user): void
-    {
-        $assignment = ProcurementAssignment::query()->where('purchase_request_id', $request->id)->firstOrFail();
-        $this->letters->generate($assignment, $user);
     }
 
     /** SSC topshiriqni qabul qiladi: mas’ul biriktiriladi, bosqichlar shablondan nusxalanadi (E1). */
@@ -223,6 +233,18 @@ class AssignmentService
         $text = trim((string) $text);
 
         return $text === '' ? null : $text;
+    }
+
+    /** Standart muddat (sozlama, kun); so‘rovdagi «kerak bo‘lgan sana» undan oldin bo‘lsa — o‘sha sana. */
+    private function dueDate(PurchaseRequest $request): string
+    {
+        $today = CarbonImmutable::now('Asia/Tashkent')->startOfDay();
+        $due = $today->addDays((int) $this->settings->get('procurement.assignment_due_days', 30));
+        if ($request->needed_by && $request->needed_by->toDateString() >= $today->toDateString() && $request->needed_by->toDateString() < $due->toDateString()) {
+            return $request->needed_by->toDateString();
+        }
+
+        return $due->toDateString();
     }
 
     private function sscOrganizationId(): int

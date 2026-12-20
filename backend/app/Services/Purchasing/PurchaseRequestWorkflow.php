@@ -15,28 +15,30 @@ use App\Services\Audit\ActivityLogger;
 use App\Services\Procurement\AssignmentService;
 use App\Services\Workflow\AbstractWorkflowHandler;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Xarid so‘rovi: bo‘lim boshlig‘i → xaridlar bo‘limi → rahbariyat → SSC.
- * Limit yuborishda (lockForUpdate bilan) tekshiriladi; rahbar tasdig‘ida SSC topshirig‘i va xat yaratiladi.
+ * Xarid so‘rovi: bo‘lim boshlig‘i → xaridlar bo‘limi → bo‘lim boshlig‘i EDO xati bilan SSCga yuboradi → SSC.
+ * Limit yuborishda (lockForUpdate bilan) tekshiriladi; «SSCga yuborish» amalida SSC topshirig‘i ochiladi
+ * va EDO xati fayllari so‘rovga ilova qilinadi.
  */
 class PurchaseRequestWorkflow extends AbstractWorkflowHandler
 {
     /** SSC bosqichidagi amallar topshiriq sahifasidan tizim orqali bajariladi (Phase 6). */
-    private const SYSTEM_ACTIONS = ['send_to_ssc', 'accept', 'start', 'complete'];
+    private const SYSTEM_ACTIONS = ['accept', 'start', 'complete', 'return_from_ssc'];
 
     private const STAGES = [
         'submitted_to_head' => 'department_head',
         'procurement_review' => 'procurement',
         'procurement_agreed' => 'procurement',
-        'management_review' => 'management',
     ];
 
     public function __construct(
         private readonly DataScope $scope,
         private readonly PurchaseRequestService $requests,
         private readonly AssignmentService $assignments,
+        private readonly EdoLetterService $edoLetters,
         private readonly ActivityLogger $logger,
     ) {}
 
@@ -60,7 +62,11 @@ class PurchaseRequestWorkflow extends AbstractWorkflowHandler
             'submitted_to_head' => $transition->action === 'cancel'
                 ? $this->scope->canAccessOrganization($user, $subject->organization_id)
                 : $this->scope->canAccessDepartment($user, $subject->organization_id, $subject->department_id),
-            // Xaridlar bo‘limi, rahbariyat, cancel_any — tashkilot doirasida
+            // EDO xati bilan SSCga yuborish — faqat o‘z bo‘limi; qolgan amallar (qaytarish, cancel_any) — tashkilot doirasida
+            'procurement_agreed' => $transition->action === 'send_to_ssc'
+                ? $this->scope->canAccessDepartment($user, $subject->organization_id, $subject->department_id)
+                : $this->scope->canAccessOrganization($user, $subject->organization_id),
+            // Xaridlar bo‘limi, cancel_any — tashkilot doirasida
             default => $this->scope->canAccessOrganization($user, $subject->organization_id),
         };
     }
@@ -68,6 +74,11 @@ class PurchaseRequestWorkflow extends AbstractWorkflowHandler
     /** @param PurchaseRequest $subject */
     public function validate(Model $subject, WorkflowTransition $transition, User $user, array $input): void
     {
+        if ($transition->action === 'send_to_ssc') {
+            $this->validateEdoLetter($input);
+
+            return;
+        }
         if ($transition->action !== 'submit') {
             return;
         }
@@ -123,14 +134,9 @@ class PurchaseRequestWorkflow extends AbstractWorkflowHandler
                 }
                 break;
 
-            case 'approve':
-                if ($transition->to_status === 'management_approved') {
-                    $this->assignments->createForRequest($subject, $user);
-                }
-                break;
-
             case 'send_to_ssc':
-                $this->assignments->issueLetter($subject, $user);
+                $this->assignments->openForRequest($subject, $user, trim((string) $input['letter_number']), (string) $input['letter_date']);
+                $this->edoLetters->store($subject, $input['edo_files'], $user);
                 break;
 
             case 'complete':
@@ -139,14 +145,23 @@ class PurchaseRequestWorkflow extends AbstractWorkflowHandler
         }
     }
 
-    public function followUp(Model $subject, WorkflowTransition $transition): ?string
-    {
-        return $transition->action === 'approve' && $transition->to_status === 'management_approved' ? 'send_to_ssc' : null;
-    }
-
     public function approvalStage(Model $subject, WorkflowTransition $transition): ?string
     {
         return self::STAGES[$transition->from_status] ?? null;
+    }
+
+    /** SSCga faqat EDO xati (kamida bitta fayl), uning raqami va sanasi bilan yuboriladi. */
+    private function validateEdoLetter(array $input): void
+    {
+        $files = $input['edo_files'] ?? null;
+        $hasFiles = is_array($files) && $files !== [] && collect($files)->every(fn ($file) => $file instanceof UploadedFile);
+        if (! $hasFiles || trim((string) ($input['letter_number'] ?? '')) === '' || trim((string) ($input['letter_date'] ?? '')) === '') {
+            throw new BusinessRuleException(
+                __('SSCga yuborish uchun EDO xati fayllarini ilova qiling, xat raqami va sanasini kiriting.'),
+                [],
+                'edo_letter_required',
+            );
+        }
     }
 
     private function cancelAssignment(PurchaseRequest $request, User $user, ?string $comment): void

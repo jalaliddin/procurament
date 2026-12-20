@@ -13,7 +13,9 @@ enum PurchaseRequestStatus: string
     case ProcurementAgreed = 'procurement_agreed';
     case Returned = 'returned';
     case Rejected = 'rejected';
+    /** Faqat tarix uchun: rahbar bosqichi olib tashlangan, yangi so‘rovlar bu holatga o‘tmaydi. */
     case ManagementReview = 'management_review';
+    /** Faqat tarix uchun: rahbar bosqichi olib tashlangan, yangi so‘rovlar bu holatga o‘tmaydi. */
     case ManagementApproved = 'management_approved';
     case SentToSsc = 'sent_to_ssc';
     case AcceptedBySsc = 'accepted_by_ssc';
@@ -28,7 +30,7 @@ enum PurchaseRequestStatus: string
             'draft' => ['name' => 'Qoralama', 'color' => 'gray', 'sort' => 1, 'final' => false],
             'submitted_to_head' => ['name' => 'Bo‘lim boshlig‘iga yuborilgan', 'color' => 'blue', 'sort' => 2, 'final' => false],
             'procurement_review' => ['name' => 'Xaridlar bo‘limi ko‘rib chiqishida', 'color' => 'indigo', 'sort' => 3, 'final' => false],
-            'procurement_agreed' => ['name' => 'Xaridlar bo‘limi kelishgan', 'color' => 'cyan', 'sort' => 4, 'final' => false],
+            'procurement_agreed' => ['name' => 'Xaridlar kelishgan — EDO xati kutilmoqda', 'color' => 'cyan', 'sort' => 4, 'final' => false],
             'returned' => ['name' => 'Qayta ishlash uchun qaytarilgan', 'color' => 'orange', 'sort' => 5, 'final' => false],
             'rejected' => ['name' => 'Rad etilgan', 'color' => 'red', 'sort' => 6, 'final' => true],
             'management_review' => ['name' => 'Rahbar tasdig‘ida', 'color' => 'violet', 'sort' => 7, 'final' => false],

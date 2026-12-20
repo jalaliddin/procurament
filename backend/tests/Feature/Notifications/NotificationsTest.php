@@ -52,14 +52,12 @@ class NotificationsTest extends TestCase
         $this->act($this->head, $request, 'approve')->assertOk();
         $this->assertEvents($this->procurement, ['request.awaiting_procurement']);
         $this->act($this->procurement, $request, 'approve')->assertOk();
-        $this->act($this->procurement, $request, 'send_to_management')->assertOk();
-        $this->assertEvents($this->management, ['request.awaiting_management']);
 
-        $this->act($this->management, $request, 'approve')->assertOk();
-        $this->assertEvents($this->staff, ['request.approved']);
+        $this->sendToSsc($request)->assertOk();
         $assignment = ProcurementAssignment::query()->where('purchase_request_id', $request->id)->firstOrFail();
         $this->assertEvents($this->sscUser, ['assignment.new']);
         $this->assertSame("/procurement/{$assignment->id}", $this->sscUser->fresh()->notifications()->first()->data['link']);
+        $this->assertEvents($this->management, [], 'Rahbar bosqichi yo‘q');
         $this->assertEvents($this->otherHead, []);
 
         // API: o‘z bildirishnomalari, o‘qilgan deb belgilash, boshqanikiga kirish yo‘q
@@ -67,12 +65,12 @@ class NotificationsTest extends TestCase
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.event', 'request.submitted');
         $this->actingAs($this->head)->getJson('/api/v1/nav-counts')->assertJsonPath('data.notifications', 1);
         $id = $this->head->fresh()->notifications()->first()->id;
-        $staffNotification = $this->staff->fresh()->notifications()->first()->id;
-        $this->actingAs($this->head)->postJson("/api/v1/notifications/{$staffNotification}/read")->assertNotFound();
+        $sscNotification = $this->sscUser->fresh()->notifications()->first()->id;
+        $this->actingAs($this->head)->postJson("/api/v1/notifications/{$sscNotification}/read")->assertNotFound();
         $this->actingAs($this->head)->postJson("/api/v1/notifications/{$id}/read")->assertOk()->assertJsonPath('data.read_at', fn ($v) => $v !== null);
         $this->actingAs($this->head)->getJson('/api/v1/notifications/unread-count')->assertJsonPath('data.count', 0);
-        $this->actingAs($this->staff)->postJson('/api/v1/notifications/read-all')->assertOk();
-        $this->assertSame(0, $this->staff->fresh()->unreadNotifications()->count());
+        $this->actingAs($this->sscUser)->postJson('/api/v1/notifications/read-all')->assertOk();
+        $this->assertSame(0, $this->sscUser->fresh()->unreadNotifications()->count());
     }
 
     public function test_return_notifies_requester_with_comment_and_preferences_are_respected(): void
@@ -251,8 +249,7 @@ class NotificationsTest extends TestCase
         $this->act($this->staff, $request, 'submit')->assertOk();
         $this->act($this->head, $request, 'approve')->assertOk();
         $this->act($this->procurement, $request, 'approve')->assertOk();
-        $this->act($this->procurement, $request, 'send_to_management')->assertOk();
-        $this->act($this->management, $request, 'approve')->assertOk();
+        $this->sendToSsc($request)->assertOk();
 
         return [$request->fresh(), ProcurementAssignment::query()->where('purchase_request_id', $request->id)->firstOrFail()];
     }

@@ -82,17 +82,14 @@ class SystemSeeder extends Seeder
             [$pr, 'procurement_review', 'approve', 'procurement_agreed', 'purchase_requests.review_procurement', false, 'Kelishish'],
             [$pr, 'procurement_review', 'return', 'returned', 'purchase_requests.review_procurement', true, 'Qayta ishlashga qaytarish'],
             [$pr, 'procurement_review', 'reject', 'rejected', 'purchase_requests.review_procurement', true, 'Rad etish'],
-            [$pr, 'procurement_agreed', 'send_to_management', 'management_review', 'purchase_requests.review_procurement', false, 'Rahbariyatga yuborish'],
+            [$pr, 'procurement_agreed', 'send_to_ssc', 'sent_to_ssc', 'purchase_requests.send_to_ssc', false, 'EDO xati bilan SSCga yuborish'],
             [$pr, 'procurement_agreed', 'return', 'returned', 'purchase_requests.review_procurement', true, 'Qayta ishlashga qaytarish'],
-            [$pr, 'management_review', 'approve', 'management_approved', 'purchase_requests.approve_management', false, 'Tasdiqlash'],
-            [$pr, 'management_review', 'return', 'returned', 'purchase_requests.approve_management', true, 'Qayta ishlashga qaytarish'],
-            [$pr, 'management_review', 'reject', 'rejected', 'purchase_requests.approve_management', true, 'Rad etish'],
-            [$pr, 'management_approved', 'send_to_ssc', 'sent_to_ssc', null, false, 'SSCga yuborish (avtomatik)'],
             [$pr, 'sent_to_ssc', 'accept', 'accepted_by_ssc', 'procurement.accept', false, 'SSC qabul qildi'],
+            [$pr, 'sent_to_ssc', 'return_from_ssc', 'procurement_agreed', 'procurement.accept', true, 'SSC qaytardi'],
             [$pr, 'accepted_by_ssc', 'start', 'in_procurement', 'procurement.manage', false, 'Xarid jarayonini boshlash'],
             [$pr, 'in_procurement', 'complete', 'completed', 'procurement.manage', false, 'Xaridni yakunlash'],
         ];
-        foreach (['submitted_to_head', 'procurement_review', 'procurement_agreed', 'management_review', 'management_approved', 'sent_to_ssc', 'accepted_by_ssc', 'in_procurement'] as $status) {
+        foreach (['submitted_to_head', 'procurement_review', 'procurement_agreed', 'sent_to_ssc', 'accepted_by_ssc', 'in_procurement'] as $status) {
             $rows[] = [$pr, $status, 'cancel', 'cancelled', 'purchase_requests.cancel_any', true, 'Bekor qilish'];
         }
 

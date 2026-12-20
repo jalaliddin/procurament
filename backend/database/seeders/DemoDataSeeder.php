@@ -23,14 +23,16 @@ use App\Services\Procurement\StageService;
 use App\Services\Purchasing\PurchaseRequestService;
 use App\Services\Stock\StockService;
 use App\Services\Workflow\WorkflowService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 
 /**
  * FAQAT DEVELOPMENT UCHUN: katalog, ombor qoldiqlari, yillik talabnomalar va turli holatdagi xarid so‘rovlari.
  *
- * Hamma amal haqiqiy servislar orqali bajariladi (limit, rezerv, workflow, SSC xati, bosqichlar, timeline, audit),
+ * Hamma amal haqiqiy servislar orqali bajariladi (limit, rezerv, workflow, EDO xati, bosqichlar, timeline, audit),
  * shuning uchun demo ma’lumotlar biznes qoidalariga to‘liq mos keladi. Sanalar Carbon::setTestNow() bilan
  * joriy yil ichida orqaga suriladi: dashboard va hisobotlarda yil bo‘yi taqsimlangan ma’lumot ko‘rinadi.
  */
@@ -69,6 +71,9 @@ class DemoDataSeeder extends Seeder
 
     /** @var array<string, Warehouse> */
     private array $warehouses = [];
+
+    /** Demo EDO xatlari tartib raqami */
+    private int $edoLetterNo = 0;
 
     public function __construct(
         private readonly AnnualPlanService $plans,
@@ -296,8 +301,7 @@ class DemoDataSeeder extends Seeder
             [300, '09:45', 'submit', 'it_staff'],
             [299, '11:10', 'approve', 'it_head'],
             [297, '10:00', 'approve', 'procurement'],
-            [297, '10:05', 'send_to_management', 'procurement'],
-            [295, '14:30', 'approve', 'management'],
+            [295, '14:30', 'send_to_ssc', 'it_head'],
         ]);
         $this->comment($r, 'procurement', 297, '09:55', 'Omborda 2 dona monoblok va 3 dona UPS bor — rezerv qilingan, qolgan qismi SSC orqali xarid qilinadi.');
         $this->issueReserved($r, 294);
@@ -320,12 +324,11 @@ class DemoDataSeeder extends Seeder
             [250, '10:30', 'submit', 'admin_staff'],
             [249, '09:15', 'approve', 'admin_head'],
             [247, '11:40', 'approve', 'procurement'],
-            [247, '11:45', 'send_to_management', 'procurement'],
-            [245, '16:00', 'approve', 'management'],
+            [245, '16:00', 'send_to_ssc', 'admin_head'],
         ]);
         $this->issueReserved($r, 244);
         $a = $this->accept($r, 244, null);
-        // Muddat: rahbar tasdig‘i (245 kun oldin) + 30 kun = 215 kun oldin → 217 kun oldin yakunlanadi (o‘z vaqtida)
+        // Muddat: SSCga yuborilgan kun (245 kun oldin) + 30 kun = 215 kun oldin → 217 kun oldin yakunlanadi (o‘z vaqtida)
         $this->progressStages($a, [
             ['completed', 243, null], ['completed', 242, null], ['completed', 239, null],
             ['skipped', 239, 'To‘g‘ridan-to‘g‘ri shartnoma — alohida tanlov o‘tkazilmadi'],
@@ -359,8 +362,7 @@ class DemoDataSeeder extends Seeder
             [80, '09:30', 'submit', 'it_staff'],
             [79, '10:20', 'approve', 'it_head'],
             [77, '14:00', 'approve', 'procurement'],
-            [77, '14:05', 'send_to_management', 'procurement'],
-            [75, '11:30', 'approve', 'management'],
+            [75, '11:30', 'send_to_ssc', 'it_head'],
         ]);
         $a = $this->accept($r, 74, null);
         $this->progressStages($a, [
@@ -381,8 +383,7 @@ class DemoDataSeeder extends Seeder
             [35, '10:20', 'submit', 'admin_staff'],
             [34, '09:40', 'approve', 'admin_head'],
             [33, '15:00', 'approve', 'procurement'],
-            [33, '15:05', 'send_to_management', 'procurement'],
-            [29, '10:30', 'approve', 'management'],
+            [29, '10:30', 'send_to_ssc', 'admin_head'],
         ]);
         $this->issueReserved($r, 28);
         $a = $this->accept($r, 28, null);
@@ -401,8 +402,7 @@ class DemoDataSeeder extends Seeder
             [15, '09:20', 'submit', 'it_staff'],
             [14, '10:45', 'approve', 'it_head'],
             [13, '11:00', 'approve', 'procurement'],
-            [13, '11:05', 'send_to_management', 'procurement'],
-            [11, '15:20', 'approve', 'management'],
+            [11, '15:20', 'send_to_ssc', 'it_head'],
         ]);
         $this->issueReserved($r, 10);
         $a = $this->accept($r, 10, null);
@@ -420,8 +420,7 @@ class DemoDataSeeder extends Seeder
             [8, '09:50', 'submit', 'it_staff'],
             [7, '11:30', 'approve', 'it_head'],
             [6, '10:10', 'approve', 'procurement'],
-            [6, '10:15', 'send_to_management', 'procurement'],
-            [4, '14:45', 'approve', 'management'],
+            [4, '14:45', 'send_to_ssc', 'it_head'],
         ]);
 
         // 9. Qaytarilgan: omborda monitor bor — avval rezerv qilish so‘ralgan
@@ -432,14 +431,13 @@ class DemoDataSeeder extends Seeder
             [5, '09:40', 'return', 'it_head', 'Omborda 6 dona monitor bor — avval ombordan rezerv qiling, keyin qayta yuboring.'],
         ]);
 
-        // 10. Rahbariyat tasdig‘ida
+        // 10. Xaridlar bo‘limi kelishgan — bo‘lim boshlig‘i EDO xatini ilova qilib SSCga yuborishi kutilmoqda
         $this->at(5, '10:00');
         $r = $this->newRequest($it, 'it_staff', 'Texnik xizmat ko‘rsatish (II yarim yil)', 'Yillik texnik xizmat shartnomasining ikkinchi yarmi.', [['it_service', 6]]);
         $this->flow($r, [
             [5, '10:20', 'submit', 'it_staff'],
             [4, '09:30', 'approve', 'it_head'],
             [3, '16:00', 'approve', 'procurement'],
-            [3, '16:05', 'send_to_management', 'procurement'],
         ]);
         $this->comment($r, 'procurement', 3, '15:55', 'Narxlar o‘tgan yilgi shartnoma asosida tekshirildi.');
 
@@ -503,7 +501,37 @@ class DemoDataSeeder extends Seeder
         foreach ($steps as $step) {
             [$daysAgo, $time, $action, $userKey] = $step;
             $this->at($daysAgo, $time);
-            $this->workflow->transition($request->fresh(), $action, $this->users[$userKey], isset($step[4]) ? ['comment' => $step[4]] : []);
+            $input = isset($step[4]) ? ['comment' => $step[4]] : [];
+            if ($action === 'send_to_ssc') {
+                $this->sendToSsc($request, $this->users[$userKey], $input);
+
+                continue;
+            }
+            $this->workflow->transition($request->fresh(), $action, $this->users[$userKey], $input);
+        }
+    }
+
+    /** Bo‘lim boshlig‘i EDO xatini (demo PDF) ilova qilib so‘rovni SSCga yuboradi; xat sanasi — shu qadam sanasi. */
+    private function sendToSsc(PurchaseRequest $request, User $head, array $input): void
+    {
+        $number = '01-12/'.(++$this->edoLetterNo);
+        $date = CarbonImmutable::now(self::TZ)->toDateString();
+        $pdf = Pdf::setOption(['defaultFont' => 'DejaVu Sans', 'isRemoteEnabled' => false])
+            ->loadHTML('<h3>EDO xati № '.e($number).' ('.$date.')</h3><p>'.e($request->title).'</p><p><i>Demo hujjat</i></p>')
+            ->output();
+        $tmp = tempnam(sys_get_temp_dir(), 'edo');
+        file_put_contents($tmp, $pdf);
+
+        try {
+            $this->workflow->transition($request->fresh(), 'send_to_ssc', $head, $input + [
+                'edo_files' => [new UploadedFile($tmp, 'EDO-xat.pdf', 'application/pdf', null, true)],
+                'letter_number' => $number,
+                'letter_date' => $date,
+            ]);
+        } finally {
+            if (is_file($tmp)) {
+                unlink($tmp);
+            }
         }
     }
 

@@ -13,7 +13,7 @@ class PurchaseRequestPolicy
     private const APPROVER_PERMISSIONS = [
         'purchase_requests.approve_department',
         'purchase_requests.review_procurement',
-        'purchase_requests.approve_management',
+        'purchase_requests.send_to_ssc',
     ];
 
     public function __construct(private readonly DataScope $scope) {}
