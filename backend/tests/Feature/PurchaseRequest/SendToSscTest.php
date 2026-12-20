@@ -210,6 +210,7 @@ class SendToSscTest extends TestCase
             'decision' => 'approved', 'user_id' => $this->management->id, 'comment' => 'Eski tasdiq',
         ]);
         $this->restoreManagementStep();
+        Role::findByName('management', 'web')->update(['description' => 'Monitoring va rahbar tasdig‘i']);
 
         $migration = require database_path('migrations/2026_12_20_000200_replace_management_step_with_edo_letter.php');
         $migration->up();
@@ -238,11 +239,14 @@ class SendToSscTest extends TestCase
         $this->assertTrue(Role::findByName('super_admin', 'web')->hasPermissionTo('purchase_requests.send_to_ssc'));
         $this->assertSame('Xaridlar kelishgan — EDO xati kutilmoqda', RequestStatus::query()->find('procurement_agreed')->name);
         $this->assertFalse(NotificationPreference::query()->where('event', 'request.awaiting_management')->exists());
+        $this->assertSame('Monitoring va hisobotlar', Role::findByName('management', 'web')->description);
         $this->assertNotNull($managementApproval->fresh(), 'Eski rahbar tasdiqlari tarixda qoladi');
 
         // Qayta ishga tushirish xavfsiz: dublikat yo‘q, sozlangan nom saqlanadi
         RequestStatus::query()->find('procurement_agreed')->update(['name' => 'Maxsus nom']);
+        Role::findByName('management', 'web')->update(['description' => 'Maxsus tavsif']);
         $migration->up();
+        $this->assertSame('Maxsus tavsif', Role::findByName('management', 'web')->description);
         $this->assertSame(1, WorkflowTransition::query()->where('entity', 'purchase_request')->where('from_status', 'procurement_agreed')->where('action', 'send_to_ssc')->count());
         $this->assertSame(1, WorkflowTransition::query()->where('entity', 'purchase_request')->where('from_status', 'sent_to_ssc')->where('action', 'return_from_ssc')->count());
         $this->assertSame(3, ActivityLog::query()->where('action', 'purchase_request.management_step_removed')->count());

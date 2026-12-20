@@ -33,6 +33,7 @@ return new class extends Migration
             $this->replacePermission();
             $this->replaceTransitions();
             $this->renameAgreedStatus();
+            $this->updateManagementRoleDescription();
             $this->moveWaitingRequests();
             DB::table('notification_preferences')->where('event', 'request.awaiting_management')->delete();
         });
@@ -84,6 +85,14 @@ return new class extends Migration
     {
         RequestStatus::query()->whereKey('procurement_agreed')->where('name', 'Xaridlar bo‘limi kelishgan')->first()
             ?->update(['name' => 'Xaridlar kelishgan — EDO xati kutilmoqda']);
+    }
+
+    /** Rol tavsifi faqat eski standart matn bo‘lsa yangilanadi (SystemSeeder rolni qayta yozmaydi). */
+    private function updateManagementRoleDescription(): void
+    {
+        Role::query()->where('guard_name', 'web')->where('name', 'management')
+            ->where('description', 'Monitoring va rahbar tasdig‘i')
+            ->update(['description' => 'Monitoring va hisobotlar']);
     }
 
     /** Rahbar tasdig‘ini kutayotgan so‘rovlar EDO xati bosqichiga qaytadi (timeline’da tizim yozuvi bilan). */
