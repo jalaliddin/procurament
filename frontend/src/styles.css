@@ -1,5 +1,10 @@
+:root {
+  /* Sahifa foni (landing’dagi --surface bilan bir xil) */
+  --app-surface: #f4f7fb;
+}
+
 body {
-  background: var(--mantine-color-gray-0);
+  background: var(--app-surface);
 }
 
 @media (max-width: 48em) {

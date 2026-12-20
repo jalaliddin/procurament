@@ -60,6 +60,21 @@ describe('Rolga qarab navigatsiya', () => {
     expect(await within(item).findByText('3')).toBeInTheDocument();
   });
 
+  it('tizim nomi sidebar tepasida', async () => {
+    withUser(STAFF);
+    renderApp('/notifications');
+    const menu = await sidebar();
+    expect(await menu.findByText('Procurement')).toBeInTheDocument();
+  });
+
+  it('mobil menyuni sidebar ichidan yopish mumkin', async () => {
+    withUser(STAFF);
+    renderApp('/notifications');
+    const menu = await sidebar();
+    // jsdom kengligi 1024px (desktop): tugma CSS bilan yashirin, shuning uchun rol emas, label bo‘yicha qidiriladi
+    expect(await menu.findByLabelText('Menyuni yopish')).toBeInTheDocument();
+  });
+
   it('tizimga kirmagan foydalanuvchi login sahifasiga yo‘naltiriladi', async () => {
     mockApi({ 'GET /auth/me': { status: 401, data: { message: 'Tizimga kirish talab qilinadi', code: 'unauthenticated' } } });
     const { router } = renderApp('/purchase-requests');
